@@ -1,4 +1,7 @@
 // src/App.jsx
+import { buildEngineMatch } from "./portal/lib/engineBridge.js";
+import * as db from "./portal/lib/db.js";
+import Portal from "./portal/Portal.jsx";
 import { useEffect, useReducer, useRef, useState } from "react";
 import WelcomeScreen from "./WelcomeScreen.jsx";
 import {
@@ -206,7 +209,10 @@ function CutoutSlideshow() {
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
-    const id = setInterval(() => setIndex((n) => (n + 1) % SLIDES.length), 4500);
+    const id = setInterval(
+      () => setIndex((n) => (n + 1) % SLIDES.length),
+      4500,
+    );
     return () => clearInterval(id);
   }, []);
 
@@ -219,15 +225,28 @@ function CutoutSlideshow() {
           height: 360,
           borderRadius: 24,
           overflow: "hidden",
-          background: "linear-gradient(160deg, #fed7aa 0%, #fdba74 55%, #fb923c 100%)",
+          background:
+            "linear-gradient(160deg, #fed7aa 0%, #fdba74 55%, #fb923c 100%)",
           boxShadow: "0 12px 40px rgba(0,0,0,.45)",
         }}
       >
         {SLIDES.map((src, i) => (
-          <img key={src} src={src} alt="" className={i === index ? "cutout active" : "cutout"} />
+          <img
+            key={src}
+            src={src}
+            alt=""
+            className={i === index ? "cutout active" : "cutout"}
+          />
         ))}
       </div>
-      <div style={{ display: "flex", gap: 6, justifyContent: "center", marginTop: 10 }}>
+      <div
+        style={{
+          display: "flex",
+          gap: 6,
+          justifyContent: "center",
+          marginTop: 10,
+        }}
+      >
         {SLIDES.map((src, i) => (
           <span
             key={src}
@@ -263,7 +282,9 @@ function NumberField({ label, hint, value, limits, disabled, onCommit }) {
 
   return (
     <label style={{ display: "block", textAlign: "left" }}>
-      <div style={{ fontSize: 13, color: "#cbd5e1", marginBottom: 4 }}>{label}</div>
+      <div style={{ fontSize: 13, color: "#cbd5e1", marginBottom: 4 }}>
+        {label}
+      </div>
       <input
         type="number"
         value={text}
@@ -320,14 +341,33 @@ function RulesCard({ match, dispatch }) {
   };
 
   return (
-    <div style={{ background: CARD_BG, borderRadius: 16, padding: 20, maxWidth: 560, margin: "0 auto" }}>
+    <div
+      style={{
+        background: CARD_BG,
+        borderRadius: 16,
+        padding: 20,
+        maxWidth: 560,
+        margin: "0 auto",
+      }}
+    >
       <div style={{ marginBottom: 16 }}>
-        <div style={{ fontSize: 13, color: "#cbd5e1", marginBottom: 6 }}>Number of sets</div>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 16 }}>
+        <div style={{ fontSize: 13, color: "#cbd5e1", marginBottom: 6 }}>
+          Number of sets
+        </div>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 16,
+          }}
+        >
           {stepButton("−", -2)}
           <div style={{ fontSize: 20, fontWeight: "bold", minWidth: 150 }}>
             Best of {r.bestOf}
-            <div style={{ fontSize: 12, fontWeight: "normal", color: "#94a3b8" }}>
+            <div
+              style={{ fontSize: 12, fontWeight: "normal", color: "#94a3b8" }}
+            >
               first to {setsToWin(r)} {setsToWin(r) === 1 ? "set" : "sets"}
             </div>
           </div>
@@ -416,7 +456,9 @@ function TeamSetup({ team, match, dispatch }) {
     >
       <input
         value={match.names[team]}
-        onChange={(e) => dispatch({ type: "SET_NAME", team, name: e.target.value })}
+        onChange={(e) =>
+          dispatch({ type: "SET_NAME", team, name: e.target.value })
+        }
         placeholder={`Team ${team === 0 ? "A" : "B"} name`}
         style={{
           width: "100%",
@@ -432,7 +474,9 @@ function TeamSetup({ team, match, dispatch }) {
       />
 
       {/* Who serves first */}
-      <div style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}>
+      <div
+        style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}
+      >
         <button
           onClick={() => dispatch({ type: "SET_FIRST_SERVER", team })}
           style={{
@@ -453,7 +497,9 @@ function TeamSetup({ team, match, dispatch }) {
       </div>
       <textarea
         value={rosterText}
-        onChange={(e) => dispatch({ type: "SET_ROSTER", team, text: e.target.value })}
+        onChange={(e) =>
+          dispatch({ type: "SET_ROSTER", team, text: e.target.value })
+        }
         rows={3}
         placeholder="e.g. 4, 5, 77, 11, 23, 8, 9"
         style={{
@@ -468,21 +514,43 @@ function TeamSetup({ team, match, dispatch }) {
           fontFamily: "inherit",
         }}
       />
-      <div style={{ display: "flex", gap: 8, alignItems: "center", margin: "6px 0 16px", flexWrap: "wrap" }}>
+      <div
+        style={{
+          display: "flex",
+          gap: 8,
+          alignItems: "center",
+          margin: "6px 0 16px",
+          flexWrap: "wrap",
+        }}
+      >
         <span style={{ fontSize: 12, color: "#94a3b8" }}>
-          {labels.length} player{labels.length === 1 ? "" : "s"} · max {MAX_ROSTER}, {MAX_LABEL} characters each
+          {labels.length} player{labels.length === 1 ? "" : "s"} · max{" "}
+          {MAX_ROSTER}, {MAX_LABEL} characters each
         </span>
-        <button onClick={() => dispatch({ type: "FILL_EXAMPLE", team })} style={smallButton}>
+        <button
+          onClick={() => dispatch({ type: "FILL_EXAMPLE", team })}
+          style={smallButton}
+        >
           Example
         </button>
       </div>
 
       {/* Libero */}
-      <div style={{ fontSize: 13, color: "#67e8f9", marginBottom: 4 }}>Libero</div>
+      <div style={{ fontSize: 13, color: "#67e8f9", marginBottom: 4 }}>
+        Libero
+      </div>
       <select
         value={libero}
-        onChange={(e) => dispatch({ type: "SET_LIBERO", team, value: e.target.value })}
-        style={{ ...selectBase, width: "100%", padding: 8, border: "1px solid #0e7490", marginBottom: 16 }}
+        onChange={(e) =>
+          dispatch({ type: "SET_LIBERO", team, value: e.target.value })
+        }
+        style={{
+          ...selectBase,
+          width: "100%",
+          padding: 8,
+          border: "1px solid #0e7490",
+          marginBottom: 16,
+        }}
       >
         <option value="">No libero</option>
         {liberoOptions.map((l, i) => (
@@ -493,9 +561,19 @@ function TeamSetup({ team, match, dispatch }) {
       </select>
 
       {/* Starting six */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginBottom: 8,
+        }}
+      >
         <div style={{ fontSize: 13, color: "#cbd5e1" }}>Starting six</div>
-        <button onClick={() => dispatch({ type: "AUTO_FILL", team })} style={smallButton}>
+        <button
+          onClick={() => dispatch({ type: "AUTO_FILL", team })}
+          style={smallButton}
+        >
           Auto-fill
         </button>
       </div>
@@ -514,9 +592,20 @@ function TeamSetup({ team, match, dispatch }) {
         NET
       </div>
       {COURT_ROWS.map((row, r) => (
-        <div key={r} style={{ display: "flex", gap: GAP, justifyContent: "center", marginBottom: GAP }}>
+        <div
+          key={r}
+          style={{
+            display: "flex",
+            gap: GAP,
+            justifyContent: "center",
+            marginBottom: GAP,
+          }}
+        >
           {row.map((pos) => (
-            <div key={pos} style={{ position: "relative", width: TILE, height: TILE }}>
+            <div
+              key={pos}
+              style={{ position: "relative", width: TILE, height: TILE }}
+            >
               <span
                 style={{
                   position: "absolute",
@@ -533,7 +622,12 @@ function TeamSetup({ team, match, dispatch }) {
               <select
                 value={court[pos - 1]}
                 onChange={(e) =>
-                  dispatch({ type: "SET_COURT", team, index: pos - 1, value: e.target.value })
+                  dispatch({
+                    type: "SET_COURT",
+                    team,
+                    index: pos - 1,
+                    value: e.target.value,
+                  })
                 }
                 style={{
                   ...selectBase,
@@ -542,7 +636,8 @@ function TeamSetup({ team, match, dispatch }) {
                   textAlign: "center",
                   textAlignLast: "center",
                   paddingTop: 12,
-                  border: pos === 1 ? `2px solid ${color}` : "2px solid transparent",
+                  border:
+                    pos === 1 ? `2px solid ${color}` : "2px solid transparent",
                 }}
               >
                 <option value="">–</option>
@@ -557,7 +652,8 @@ function TeamSetup({ team, match, dispatch }) {
         </div>
       ))}
       <div style={{ fontSize: 12, color: "#94a3b8", textAlign: "center" }}>
-        Position 1 (outlined) is the server. Everyone not chosen becomes a reserve.
+        Position 1 (outlined) is the server. Everyone not chosen becomes a
+        reserve.
       </div>
 
       {/* Problems or ready */}
@@ -597,10 +693,12 @@ function SetupPage({ match, dispatch }) {
         }}
       >
         <div style={{ maxWidth: 440, textAlign: "left" }}>
-          <h1 style={{ fontSize: 44, lineHeight: 1.05, marginBottom: 12 }}>Love at First Spike</h1>
+          <h1 style={{ fontSize: 44, lineHeight: 1.05, marginBottom: 12 }}>
+            Love at First Spike
+          </h1>
           <p style={{ color: "#cbd5e1", lineHeight: 1.5 }}>
-            Set up your match: choose the rules, list each team's players, pick the starting six
-            and the libero, then confirm to begin.
+            Set up your match: choose the rules, list each team's players, pick
+            the starting six and the libero, then confirm to begin.
           </p>
         </div>
         <CutoutSlideshow />
@@ -610,7 +708,14 @@ function SetupPage({ match, dispatch }) {
       <RulesCard match={match} dispatch={dispatch} />
 
       {sectionTitle("2 · Teams, players and libero")}
-      <div style={{ display: "flex", justifyContent: "center", gap: 24, flexWrap: "wrap" }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "center",
+          gap: 24,
+          flexWrap: "wrap",
+        }}
+      >
         <TeamSetup team={0} match={match} dispatch={dispatch} />
         <TeamSetup team={1} match={match} dispatch={dispatch} />
       </div>
@@ -691,11 +796,20 @@ function TimeoutOverlay({ match, dispatch }) {
         zIndex: 10,
       }}
     >
-      <div style={{ fontSize: 20, marginBottom: 16, color }}>{match.names[t.team]} timeout</div>
+      <div style={{ fontSize: 20, marginBottom: 16, color }}>
+        {match.names[t.team]} timeout
+      </div>
 
       <div style={{ position: "relative", width: 180, height: 180 }}>
         <svg width="180" height="180" style={{ transform: "rotate(-90deg)" }}>
-          <circle cx="90" cy="90" r={radius} fill="none" stroke="#334155" strokeWidth="10" />
+          <circle
+            cx="90"
+            cy="90"
+            r={radius}
+            fill="none"
+            stroke="#334155"
+            strokeWidth="10"
+          />
           <circle
             cx="90"
             cy="90"
@@ -724,7 +838,9 @@ function TimeoutOverlay({ match, dispatch }) {
         </div>
       </div>
 
-      <div style={{ height: 28, marginTop: 16, fontSize: 18 }}>{done ? "Time's up!" : ""}</div>
+      <div style={{ height: 28, marginTop: 16, fontSize: 18 }}>
+        {done ? "Time's up!" : ""}
+      </div>
 
       <button
         onClick={() => dispatch({ type: "END_TIMEOUT" })}
@@ -805,7 +921,8 @@ function Court({ team, match, selection, onPick, canSub }) {
           const pos = k + 1;
           const [col, row] = SLOT_POS[pos];
           const isLibero = !!lib && p.id === lib.id;
-          const selected = !!sel && sel.kind === "court" && sel.index === k && !isLibero;
+          const selected =
+            !!sel && sel.kind === "court" && sel.index === k && !isLibero;
 
           let target = false;
           if (canSub && sel) {
@@ -816,10 +933,10 @@ function Court({ team, match, selection, onPick, canSub }) {
           const border = selected
             ? "2px solid #facc15"
             : isLibero
-            ? "2px solid #22d3ee"
-            : pos === 1
-            ? `2px solid ${color}`
-            : "2px solid transparent";
+              ? "2px solid #22d3ee"
+              : pos === 1
+                ? `2px solid ${color}`
+                : "2px solid transparent";
 
           return (
             <div
@@ -864,7 +981,9 @@ function Court({ team, match, selection, onPick, canSub }) {
               <div
                 className={target ? "target" : undefined}
                 title={isLibero ? "Tap to take the libero off" : p.label}
-                onClick={() => canSub && onPick({ team, kind: "court", index: k })}
+                onClick={() =>
+                  canSub && onPick({ team, kind: "court", index: k })
+                }
                 style={{
                   width: "100%",
                   height: "100%",
@@ -882,12 +1001,16 @@ function Court({ team, match, selection, onPick, canSub }) {
                   overflowWrap: "anywhere",
                   fontSize: labelFontSize(p.label),
                   cursor: canSub ? "pointer" : "default",
-                  boxShadow: selected ? "0 0 0 3px rgba(250,204,21,.4)" : undefined,
+                  boxShadow: selected
+                    ? "0 0 0 3px rgba(250,204,21,.4)"
+                    : undefined,
                 }}
               >
                 <span>{p.label}</span>
                 {isLibero && cover && (
-                  <span style={{ fontSize: 9, color: "#a5f3fc", marginTop: 2 }}>for {cover.label}</span>
+                  <span style={{ fontSize: 9, color: "#a5f3fc", marginTop: 2 }}>
+                    for {cover.label}
+                  </span>
                 )}
               </div>
             </div>
@@ -910,11 +1033,28 @@ function Reserves({ team, match, selection, onPick, canSub }) {
     <div style={{ width: 92 }}>
       {lib && (
         <div style={{ marginBottom: 16 }}>
-          <div style={{ fontSize: 11, letterSpacing: 2, color: "#67e8f9", marginBottom: 8 }}>LIBERO</div>
+          <div
+            style={{
+              fontSize: 11,
+              letterSpacing: 2,
+              color: "#67e8f9",
+              marginBottom: 8,
+            }}
+          >
+            LIBERO
+          </div>
           <div className="pop">
             <div
-              onClick={() => canSub && !libOnCourt && onPick({ team, kind: "libero", index: 0 })}
-              title={libOnCourt ? "The libero is on court" : "Tap, then tap a back-row player"}
+              onClick={() =>
+                canSub &&
+                !libOnCourt &&
+                onPick({ team, kind: "libero", index: 0 })
+              }
+              title={
+                libOnCourt
+                  ? "The libero is on court"
+                  : "Tap, then tap a back-row player"
+              }
               style={{
                 width: 88,
                 minHeight: 52,
@@ -926,7 +1066,9 @@ function Reserves({ team, match, selection, onPick, canSub }) {
                 borderRadius: 8,
                 background: libOnCourt ? "#164e63" : "#0e7490",
                 border:
-                  sel && sel.kind === "libero" ? "2px solid #facc15" : "2px solid #22d3ee",
+                  sel && sel.kind === "libero"
+                    ? "2px solid #facc15"
+                    : "2px solid #22d3ee",
                 color: "white",
                 fontSize: labelFontSize(lib.label),
                 lineHeight: 1.1,
@@ -934,7 +1076,9 @@ function Reserves({ team, match, selection, onPick, canSub }) {
                 opacity: libOnCourt ? 0.55 : 1,
                 cursor: canSub && !libOnCourt ? "pointer" : "default",
                 boxShadow:
-                  sel && sel.kind === "libero" ? "0 0 0 3px rgba(250,204,21,.4)" : undefined,
+                  sel && sel.kind === "libero"
+                    ? "0 0 0 3px rgba(250,204,21,.4)"
+                    : undefined,
               }}
             >
               {lib.label}
@@ -946,9 +1090,20 @@ function Reserves({ team, match, selection, onPick, canSub }) {
         </div>
       )}
 
-      <div style={{ fontSize: 11, letterSpacing: 2, color: "#94a3b8", marginBottom: 8 }}>RESERVES</div>
+      <div
+        style={{
+          fontSize: 11,
+          letterSpacing: 2,
+          color: "#94a3b8",
+          marginBottom: 8,
+        }}
+      >
+        RESERVES
+      </div>
       <div style={{ display: "flex", flexDirection: "column", gap: GAP }}>
-        {reserves.length === 0 && <div style={{ fontSize: 12, color: "#94a3b8" }}>No reserves</div>}
+        {reserves.length === 0 && (
+          <div style={{ fontSize: 12, color: "#94a3b8" }}>No reserves</div>
+        )}
         {reserves.map((p, i) => {
           const selected = !!sel && sel.kind === "reserve" && sel.index === i;
           const target = canSub && !!sel && sel.kind === "court";
@@ -957,7 +1112,9 @@ function Reserves({ team, match, selection, onPick, canSub }) {
               <div
                 className={target ? "target" : undefined}
                 title={p.label}
-                onClick={() => canSub && onPick({ team, kind: "reserve", index: i })}
+                onClick={() =>
+                  canSub && onPick({ team, kind: "reserve", index: i })
+                }
                 style={{
                   width: 88,
                   minHeight: 52,
@@ -968,13 +1125,17 @@ function Reserves({ team, match, selection, onPick, canSub }) {
                   padding: 4,
                   borderRadius: 8,
                   background: "#334155",
-                  border: selected ? "2px solid #facc15" : "2px solid transparent",
+                  border: selected
+                    ? "2px solid #facc15"
+                    : "2px solid transparent",
                   color: "white",
                   fontSize: labelFontSize(p.label),
                   lineHeight: 1.1,
                   overflowWrap: "anywhere",
                   cursor: canSub ? "pointer" : "default",
-                  boxShadow: selected ? "0 0 0 3px rgba(250,204,21,.4)" : undefined,
+                  boxShadow: selected
+                    ? "0 0 0 3px rgba(250,204,21,.4)"
+                    : undefined,
                 }}
               >
                 {p.label}
@@ -1013,8 +1174,11 @@ function TeamCard({ team, match, dispatch, selection, onPick }) {
         ? "Substitute: tap a court player, then a reserve. Libero: tap the libero, then a back-row player."
         : "To substitute: tap a court player, then a reserve.";
     } else if (sel.kind === "court") hint = "Now tap a reserve to swap in.";
-    else if (sel.kind === "reserve") hint = "Now tap the court player to swap out.";
-    else hint = "Now tap a back-row player (positions 5, 6 or 1) to replace. The libero cannot serve.";
+    else if (sel.kind === "reserve")
+      hint = "Now tap the court player to swap out.";
+    else
+      hint =
+        "Now tap a back-row player (positions 5, 6 or 1) to replace. The libero cannot serve.";
   }
 
   return (
@@ -1030,7 +1194,9 @@ function TeamCard({ team, match, dispatch, selection, onPick }) {
     >
       <input
         value={match.names[team]}
-        onChange={(e) => dispatch({ type: "SET_NAME", team, name: e.target.value })}
+        onChange={(e) =>
+          dispatch({ type: "SET_NAME", team, name: e.target.value })
+        }
         style={{
           width: "100%",
           fontSize: 22,
@@ -1046,7 +1212,12 @@ function TeamCard({ team, match, dispatch, selection, onPick }) {
       <div
         key={match.points[team]}
         className="scorePop"
-        style={{ fontSize: 96, fontWeight: "bold", lineHeight: 1, margin: "20px 0" }}
+        style={{
+          fontSize: 96,
+          fontWeight: "bold",
+          lineHeight: 1,
+          margin: "20px 0",
+        }}
       >
         {match.points[team]}
       </div>
@@ -1067,7 +1238,9 @@ function TeamCard({ team, match, dispatch, selection, onPick }) {
         {serving && !finished && (
           <>
             <ServeBall />
-            <span style={{ fontSize: 13, letterSpacing: 2, color }}>SERVING</span>
+            <span style={{ fontSize: 13, letterSpacing: 2, color }}>
+              SERVING
+            </span>
           </>
         )}
         {!serving && fresh && (
@@ -1124,7 +1297,14 @@ function TeamCard({ team, match, dispatch, selection, onPick }) {
         >
           ⏱ Timeout
         </button>
-        <div style={{ marginTop: 8, display: "flex", gap: 6, justifyContent: "center" }}>
+        <div
+          style={{
+            marginTop: 8,
+            display: "flex",
+            gap: 6,
+            justifyContent: "center",
+          }}
+        >
           {Array.from({ length: match.rules.timeoutsPerSet }).map((_, i) => (
             <span
               key={i}
@@ -1153,11 +1333,27 @@ function TeamCard({ team, match, dispatch, selection, onPick }) {
           marginTop: 24,
         }}
       >
-        <Court team={team} match={match} selection={selection} onPick={onPick} canSub={canSub} />
-        <Reserves team={team} match={match} selection={selection} onPick={onPick} canSub={canSub} />
+        <Court
+          team={team}
+          match={match}
+          selection={selection}
+          onPick={onPick}
+          canSub={canSub}
+        />
+        <Reserves
+          team={team}
+          match={match}
+          selection={selection}
+          onPick={onPick}
+          canSub={canSub}
+        />
       </div>
 
-      <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 12, minHeight: 32 }}>{hint}</div>
+      <div
+        style={{ fontSize: 12, color: "#94a3b8", marginTop: 12, minHeight: 32 }}
+      >
+        {hint}
+      </div>
       <div style={{ fontSize: 12, color: "#cbd5e1", marginTop: 4 }}>
         Substitutions this set: {match.subsUsed[team]}
         {lib ? " · libero moves are free" : ""}
@@ -1173,7 +1369,14 @@ function SetHistory({ match }) {
       {match.setHistory.length === 0 ? (
         <div style={{ color: "#cbd5e1" }}>No sets finished yet.</div>
       ) : (
-        <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+        <div
+          style={{
+            display: "flex",
+            gap: 12,
+            justifyContent: "center",
+            flexWrap: "wrap",
+          }}
+        >
           {match.setHistory.map((s) => (
             <div
               key={s.set}
@@ -1264,22 +1467,50 @@ function MatchPage({ match, dispatch }) {
 
       {finished ? (
         <h2 style={{ marginBottom: 24 }}>
-          🏆 {match.names[match.winner]} wins {match.sets[match.winner]}–{match.sets[1 - match.winner]}
+          🏆 {match.names[match.winner]} wins {match.sets[match.winner]}–
+          {match.sets[1 - match.winner]}
         </h2>
       ) : (
         <div style={{ marginBottom: 24, color: "#cbd5e1" }}>
           Best of {match.rules.bestOf} ·{" "}
-          {isDecidingSet(match) ? "Deciding set" : `Set ${match.currentSet}`} · first to{" "}
-          {pointsToWin(match)}, win by {match.rules.minLead}
+          {isDecidingSet(match) ? "Deciding set" : `Set ${match.currentSet}`} ·
+          first to {pointsToWin(match)}, win by {match.rules.minLead}
         </div>
       )}
 
-      <div style={{ display: "flex", justifyContent: "center", gap: 24, flexWrap: "wrap" }}>
-        <TeamCard team={0} match={match} dispatch={dispatch} selection={selection} onPick={pick} />
-        <TeamCard team={1} match={match} dispatch={dispatch} selection={selection} onPick={pick} />
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "center",
+          gap: 24,
+          flexWrap: "wrap",
+        }}
+      >
+        <TeamCard
+          team={0}
+          match={match}
+          dispatch={dispatch}
+          selection={selection}
+          onPick={pick}
+        />
+        <TeamCard
+          team={1}
+          match={match}
+          dispatch={dispatch}
+          selection={selection}
+          onPick={pick}
+        />
       </div>
 
-      <div style={{ display: "flex", justifyContent: "center", gap: 12, marginTop: 32, flexWrap: "wrap" }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "center",
+          gap: 12,
+          marginTop: 32,
+          flexWrap: "wrap",
+        }}
+      >
         <button
           onClick={() => dispatch({ type: "UNDO" })}
           disabled={cannotUndo}
@@ -1297,7 +1528,11 @@ function MatchPage({ match, dispatch }) {
         </button>
         <button
           onClick={() => {
-            if (window.confirm("Go back to setup? The current match will be cleared.")) {
+            if (
+              window.confirm(
+                "Go back to setup? The current match will be cleared.",
+              )
+            ) {
               dispatch({ type: "RESET" });
             }
           }}
@@ -1321,9 +1556,103 @@ function MatchPage({ match, dispatch }) {
   );
 }
 
+function MainMenu({ onPortal, onQuickMatch, onBack }) {
+  return (
+    <main
+      style={{
+        minHeight: "100vh",
+        background: "linear-gradient(to bottom, #0f172a, #172554)",
+        color: "white",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: "24px",
+        fontFamily: "Arial, sans-serif",
+      }}
+    >
+      <h1 style={{ fontSize: "clamp(2rem, 6vw, 3.5rem)", fontWeight: 900 }}>
+        LOVE AT FIRST SPIKE
+      </h1>
+
+      <p style={{ color: "#cbd5e1", marginBottom: "40px" }}>
+        Your volleyball journey starts here.
+      </p>
+
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "center",
+          gap: "20px",
+          width: "100%",
+          maxWidth: "700px",
+        }}
+      >
+        <button
+          onClick={onPortal}
+          style={{
+            flex: "1 1 250px",
+            padding: "30px 20px",
+            borderRadius: "18px",
+            border: "2px solid #38bdf8",
+            background: "#075985",
+            color: "white",
+            cursor: "pointer",
+            fontSize: "20px",
+            fontWeight: "bold",
+          }}
+        >
+          🏐 Tournament Portal
+          <div style={{ fontSize: "13px", marginTop: "10px" }}>
+            Register, manage players and host tournaments
+          </div>
+        </button>
+
+        <button
+          onClick={onQuickMatch}
+          style={{
+            flex: "1 1 250px",
+            padding: "30px 20px",
+            borderRadius: "18px",
+            border: "2px solid #fb923c",
+            background: "#9a3412",
+            color: "white",
+            cursor: "pointer",
+            fontSize: "20px",
+            fontWeight: "bold",
+          }}
+        >
+          ⚡ Quick Match
+          <div style={{ fontSize: "13px", marginTop: "10px" }}>
+            Start a volleyball match directly
+          </div>
+        </button>
+      </div>
+
+      <button
+        onClick={onBack}
+        style={{
+          marginTop: "35px",
+          padding: "10px 20px",
+          border: "1px solid #64748b",
+          borderRadius: "10px",
+          background: "transparent",
+          color: "#cbd5e1",
+          cursor: "pointer",
+        }}
+      >
+        ← Back to Welcome
+      </button>
+    </main>
+  );
+}
+
 export default function App() {
   const [match, dispatch] = useReducer(reducer, null, loadMatch);
-  const [showWelcome, setShowWelcome] = useState(true);
+  const [tournamentMatch, setTournamentMatch] = useState(null);
+  const [screen, setScreen] = useState("welcome");
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(match));
@@ -1336,13 +1665,35 @@ export default function App() {
     <>
       <style>{CSS}</style>
 
-      {showWelcome ? (
-        <WelcomeScreen onBegin={() => setShowWelcome(false)} />
-      ) : match.started ? (
-        <MatchPage match={match} dispatch={dispatch} />
-      ) : (
-        <SetupPage match={match} dispatch={dispatch} />
+      {screen === "welcome" && (
+        <WelcomeScreen onBegin={() => setScreen("menu")} />
       )}
+
+      {screen === "menu" && (
+        <MainMenu
+          onPortal={() => setScreen("portal")}
+          onQuickMatch={() => setScreen("game")}
+          onBack={() => setScreen("welcome")}
+        />
+      )}
+
+      {screen === "portal" && (
+        <Portal
+          onQuickMatch={() => setScreen("game")}
+          onLaunchMatch={(t, m) => {
+            console.log("Tournament match selected:", t, m);
+            setScreen("game");
+          }}
+          onBackToWelcome={() => setScreen("welcome")}
+        />
+      )}
+
+      {screen === "game" &&
+        (match.started ? (
+          <MatchPage match={match} dispatch={dispatch} />
+        ) : (
+          <SetupPage match={match} dispatch={dispatch} />
+        ))}
     </>
   );
 }

@@ -1,0 +1,27 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme {
+  --color-court-950: #060d1a;
+  --color-court-900: #0a1628;
+  --color-court-800: #0f2340;
+  --color-court-700: #173358;
+  --color-court-600: #234a7a;
+  --color-coral: #ff5a5f;
+  --color-crimson: #e11d48;
+  --color-gold: #f5b82e;
+  --color-chalk: #f8fafc;
+}
+
+/* Small reset for the portal screens only. It sits in the "base" layer so Tailwind
+   utilities (text-sm, bg-gold, ...) can still override it. */
+@layer base {
+  .lafs, .lafs *, .lafs *::before, .lafs *::after { box-sizing: border-box; }
+  .lafs { text-align: left; }
+  .lafs h1, .lafs h2, .lafs h3, .lafs p, .lafs dl, .lafs dd { margin: 0; }
+  .lafs a { color: inherit; text-decoration: none; }
+  .lafs button, .lafs input, .lafs select, .lafs textarea { font: inherit; color: inherit; }
+  .lafs button { background: transparent; border: 0; padding: 0; cursor: pointer; }
+  .lafs button:disabled { cursor: not-allowed; }
+}

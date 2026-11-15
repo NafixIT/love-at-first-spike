@@ -1,5 +1,14 @@
+
+@import "tailwindcss";
+@import "./tailwind.css";
+
 * {
   box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
 }
 
 body {
@@ -8,14 +17,28 @@ body {
   display: block;
   background: #0f172a;
   color: white;
-  font-family: system-ui, sans-serif;
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
 }
 
 #root {
   width: 100%;
+  min-height: 100vh;
   max-width: none;
   margin: 0;
   padding: 0;
   border: none;
-  text-align: center;
+  text-align: left;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
