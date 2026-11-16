@@ -6,6 +6,9 @@ import { canLaunch, teamLabels } from "../lib/engineBridge.js";
 import AddMatchModal from "../components/AddMatchModal.jsx";
 import CreateTournamentModal from "../components/CreateTournamentModal.jsx";
 import PlayerCard from "../components/PlayerCard.jsx";
+import TeamDraft from "../components/TeamDraft.jsx";
+import Standings from "../components/Standings.jsx";
+import DemoSimulator from "../components/DemoSimulator.jsx";
 import { Button, Card, EmptyState, Tag } from "../components/ui.jsx";
 
 const fmtDate = (iso) =>
@@ -17,11 +20,11 @@ const fmtDate = (iso) =>
   });
 
 export default function HostView({ onLaunch }) {
-  const { user, tick, refresh, isPlayer } = useAuth();
+  const { user, refresh, isPlayer } = useAuth();
   // Remember the open tournament so coming back from the match engine lands on it.
   const [selectedId, setSelectedIdState] = useState(() => {
     try {
-      return localStorage.getItem("lafs.selectedTournament");
+      return localStorage.getItem("`${db.getNamespace()}.selectedTournament`");
     } catch {
       return null;
     }
@@ -29,8 +32,9 @@ export default function HostView({ onLaunch }) {
   const setSelectedId = (id) => {
     setSelectedIdState(id);
     try {
-      if (id) localStorage.setItem("lafs.selectedTournament", id);
-      else localStorage.removeItem("lafs.selectedTournament");
+      if (id)
+        localStorage.setItem("`${db.getNamespace()}.selectedTournament`", id);
+      else localStorage.removeItem("`${db.getNamespace()}.selectedTournament`");
     } catch {
       /* ignore */
     }
@@ -50,7 +54,7 @@ export default function HostView({ onLaunch }) {
   if (selected) {
     return (
       <TournamentDetail
-        key={`${selected.id}-${tick}`}
+        key={selected.id}
         tournament={selected}
         onBack={() => setSelectedId(null)}
         onLaunch={onLaunch}
@@ -123,7 +127,7 @@ export default function HostView({ onLaunch }) {
 function TournamentDetail({ tournament: t, onBack, onLaunch, isPlayer }) {
   const { user, refresh } = useAuth();
   const [addingMatch, setAddingMatch] = useState(false);
-  const [filter, setFilter] = useState("all");
+  const [drafting, setDrafting] = useState(false);
 
   const profiles = db.profilesById();
   const regs = db.listRegistrations(t.id);
@@ -144,7 +148,19 @@ function TournamentDetail({ tournament: t, onBack, onLaunch, isPlayer }) {
     fn();
     refresh();
   };
+  if (drafting) {
+    return (
+      <TeamDraft
+        tournament={t}
+        profiles={profiles}
+        onClose={() => setDrafting(false)}
+        onChange={refresh}
+      />
+    );
+  }
 
+  const teamLabel = (id) =>
+    profiles[id]?.nickname || profiles[id]?.fullName || "Player";
   return (
     <section className="space-y-6">
       <button
@@ -183,6 +199,48 @@ function TournamentDetail({ tournament: t, onBack, onLaunch, isPlayer }) {
         </div>
         {t.notes && <p className="mt-3 text-sm text-court-700">{t.notes}</p>}
       </Card>
+      {db.isDemoNamespace() && (
+        <DemoSimulator tournament={t} onChange={refresh} />
+      )}
+      {/* ---------- teams ---------- */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-black uppercase italic text-white">
+            Teams
+          </h2>
+          <Button size="sm" variant="gold" onClick={() => setDrafting(true)}>
+            {t.draft ? "Open draft" : "Build teams"}
+          </Button>
+        </div>
+        {!t.teams?.length ? (
+          <EmptyState emoji="🧢" title="No teams yet">
+            Choose captains and draft your approved players into teams.
+          </EmptyState>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {t.teams.map((team) => (
+              <Card key={team.id} className="p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="font-black">{team.name}</div>
+                  <Tag tone="gold">{team.playerIds.length} players</Tag>
+                </div>
+                <div className="mt-1 text-xs text-court-600">
+                  ★ {teamLabel(team.captainId)} ·{" "}
+                  {team.playerIds
+                    .filter((id) => id !== team.captainId)
+                    .map(teamLabel)
+                    .join(", ")}
+                </div>
+              </Card>
+            ))}
+          </div>
+        )}
+        {t.draft?.status === "live" && (
+          <p className="text-sm font-semibold text-gold">
+            The draft is still in progress.
+          </p>
+        )}
+      </div>
 
       {/* ---------- matches ---------- */}
       <div className="space-y-3">
@@ -211,7 +269,7 @@ function TournamentDetail({ tournament: t, onBack, onLaunch, isPlayer }) {
           ))
         )}
       </div>
-
+      <Standings tournament={t} />
       {/* ---------- player pool ---------- */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -334,6 +392,7 @@ function TournamentDetail({ tournament: t, onBack, onLaunch, isPlayer }) {
       {addingMatch && (
         <AddMatchModal
           approved={approved}
+          draftedTeams={t.teams ?? []}
           nextNumber={t.matches.length + 1}
           onClose={() => setAddingMatch(false)}
           onAdd={(m) => {

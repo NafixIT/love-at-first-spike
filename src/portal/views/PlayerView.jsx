@@ -70,6 +70,9 @@ function OpenTournaments() {
       )}
       {tournaments.map((t) => {
         const reg = db.getRegistration(t.id, user.id);
+        const myTeam = (t.teams ?? []).find((tm) =>
+          tm.playerIds.includes(user.id),
+        );
         return (
           <Card key={t.id} className="p-4">
             <div className="flex items-start justify-between gap-2">
@@ -94,6 +97,7 @@ function OpenTournaments() {
               )}
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5">
+              {myTeam && <Tag tone="coral">Your team: {myTeam.name}</Tag>}
               <Tag>{t.format}</Tag>
               <Tag>{t.teamSize}</Tag>
               {t.entryFee && <Tag tone="gold">{t.entryFee}</Tag>}

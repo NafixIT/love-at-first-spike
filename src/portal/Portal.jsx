@@ -1,6 +1,7 @@
 // The "wrapper" around the match engine: login, profiles, tournaments, then launch.
 //   onQuickMatch()        -> open the match engine with whatever match is already loaded
 //   onLaunchMatch(t, m)   -> open the match engine for a scheduled tournament match
+//   demo / onDemoReset    -> Demo Mode (separate demo data, reset button)
 import DesignShowcase from "./components/DesignShowcase.jsx";
 import { useState } from "react";
 import { AuthProvider, useAuth } from "./AuthContext.jsx";
@@ -28,7 +29,13 @@ export default function Portal(props) {
   );
 }
 
-function Gate({ onQuickMatch, onLaunchMatch, onBackToWelcome }) {
+function Gate({
+  onQuickMatch,
+  onLaunchMatch,
+  onBackToWelcome,
+  demo,
+  onDemoReset,
+}) {
   const { ready, user } = useAuth();
 
   if (!ready) {
@@ -50,15 +57,34 @@ function Gate({ onQuickMatch, onLaunchMatch, onBackToWelcome }) {
       onQuickMatch={onQuickMatch}
       onLaunchMatch={onLaunchMatch}
       onBackToWelcome={onBackToWelcome}
+      demo={demo}
+      onDemoReset={onDemoReset}
     />
   );
 }
 
-function Dashboard({ onQuickMatch, onLaunchMatch, onBackToWelcome }) {
+function Dashboard({
+  onQuickMatch,
+  onLaunchMatch,
+  onBackToWelcome,
+  demo,
+  onDemoReset,
+}) {
   const { user, profile, view, saveMyProfile, refresh } = useAuth();
   const [editing, setEditing] = useState(false);
 
   const resetDemo = async () => {
+    if (demo) {
+      if (
+        !window.confirm(
+          "Reset the demo tournament? All demo results and changes will be cleared.",
+        )
+      )
+        return;
+      await db.resetDemoData();
+      onDemoReset();
+      return;
+    }
     if (
       !window.confirm(
         "Reset all demo data? Accounts and tournaments you created will be deleted.",
@@ -76,13 +102,19 @@ function Dashboard({ onQuickMatch, onLaunchMatch, onBackToWelcome }) {
         onQuickMatch={onQuickMatch}
         onEditProfile={() => setEditing(true)}
         onResetDemo={resetDemo}
+        resetLabel={demo ? "Reset demo tournament" : "Reset all data"}
       />
+      {demo && (
+        <div className="bg-gold px-4 py-2 text-center text-xs font-black uppercase tracking-wide text-court-900">
+          Demo mode · separate from your real data · 4 teams × 7 players
+        </div>
+      )}
       <main className="mx-auto max-w-5xl px-4 pb-16 pt-6">
         <button
           onClick={onBackToWelcome}
           className="mb-5 rounded-lg border border-white/20 px-4 py-2 text-sm text-white hover:bg-white/10"
         >
-          ← Back to Welcome
+          {demo ? "← Exit demo" : "← Back to Welcome"}
         </button>
         <p className="mb-4 text-sm text-white/60">
           {view === "host" ? "Host View" : "Player View"} · {user.displayName}

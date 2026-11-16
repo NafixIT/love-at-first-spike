@@ -1556,7 +1556,7 @@ function MatchPage({ match, dispatch }) {
   );
 }
 
-function MainMenu({ onPortal, onQuickMatch, onBack }) {
+function MainMenu({ onPortal, onQuickMatch, onDemo, onBack }) {
   return (
     <main
       style={{
@@ -1628,6 +1628,25 @@ function MainMenu({ onPortal, onQuickMatch, onBack }) {
             Start a volleyball match directly
           </div>
         </button>
+        <button
+          onClick={onDemo}
+          style={{
+            flex: "1 1 250px",
+            padding: "30px 20px",
+            borderRadius: "18px",
+            border: "2px solid #facc15",
+            background: "#854d0e",
+            color: "white",
+            cursor: "pointer",
+            fontSize: "20px",
+            fontWeight: "bold",
+          }}
+        >
+          🎬 Demo Mode
+          <div style={{ fontSize: "13px", marginTop: "10px" }}>
+            Try a ready-made tournament: 4 teams, 7 players each
+          </div>
+        </button>
       </div>
 
       <button
@@ -1648,10 +1667,24 @@ function MainMenu({ onPortal, onQuickMatch, onBack }) {
   );
 }
 
+const LAUNCHED_KEY = "lafs.launchedMatch";
+// Real data and Demo Mode data live in separate localStorage namespaces.
+const NAMESPACES = { real: "lafs", demo: "lafs.demo" };
+
+function loadLaunched() {
+  try {
+    return JSON.parse(localStorage.getItem(LAUNCHED_KEY)) || null;
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
   const [match, dispatch] = useReducer(reducer, null, loadMatch);
-  const [tournamentMatch, setTournamentMatch] = useState(null);
-  const [screen, setScreen] = useState("welcome");
+  const [screen, setScreen] = useState("welcome"); // welcome | menu | portal | demo | game
+  // Which tournament match is loaded in the engine, so its result can be saved afterwards.
+  const [launched, setLaunched] = useState(loadLaunched); // { tournamentId, matchId, mode } | null
+  const [demoKey, setDemoKey] = useState(0); // bump to reload Demo Mode after a reset
 
   useEffect(() => {
     try {
@@ -1660,6 +1693,82 @@ export default function App() {
       /* storage full or blocked: ignore */
     }
   }, [match]);
+
+  useEffect(() => {
+    try {
+      if (launched)
+        localStorage.setItem(LAUNCHED_KEY, JSON.stringify(launched));
+      else localStorage.removeItem(LAUNCHED_KEY);
+    } catch {
+      /* ignore */
+    }
+  }, [launched]);
+
+  const inProgress = match.started && match.winner === null;
+
+  // Open the real portal or Demo Mode. The namespace must be set before either one loads.
+  const openMode = (mode) => {
+    db.setNamespace(NAMESPACES[mode]);
+    setScreen(mode === "demo" ? "demo" : "portal");
+  };
+
+  // Launch a scheduled tournament match from the Host dashboard.
+  const launchTournamentMatch = (tournament, tMatch) => {
+    const mode = db.isDemoNamespace() ? "demo" : "real";
+    if (
+      launched?.matchId === tMatch.id &&
+      launched.mode === mode &&
+      inProgress
+    ) {
+      setScreen("game"); // the same match is still running: just resume it
+      return;
+    }
+    if (
+      inProgress &&
+      !window.confirm(
+        "A match is already in progress. Replace it with this one?",
+      )
+    )
+      return;
+    dispatch({
+      type: "LOAD_MATCH",
+      match: buildEngineMatch(tournament, tMatch, db.profilesById()),
+    });
+    dispatch({ type: "AUTO_FILL", team: 0 }); // start with the first six players on court
+    dispatch({ type: "AUTO_FILL", team: 1 });
+    setLaunched({ tournamentId: tournament.id, matchId: tMatch.id, mode });
+    setScreen("game");
+  };
+
+  // Quick match = the engine on its own, with no tournament attached.
+  const quickMatch = () => {
+    if (launched) {
+      if (
+        inProgress &&
+        !window.confirm(
+          "A tournament match is in progress. Start a blank quick match instead?",
+        )
+      )
+        return;
+      dispatch({ type: "LOAD_MATCH", match: createMatch() });
+      setLaunched(null);
+    }
+    setScreen("game");
+  };
+
+  const leaveGame = () => {
+    if (launched) {
+      const mode = launched.mode ?? "real";
+      db.setNamespace(NAMESPACES[mode]); // save into the data the match came from
+      if (match.winner !== null) {
+        db.recordMatchResult(launched.tournamentId, launched.matchId, match);
+        setLaunched(null);
+      }
+      setScreen(mode === "demo" ? "demo" : "portal");
+    } else {
+      setScreen("menu");
+    }
+  };
 
   return (
     <>
@@ -1671,29 +1780,51 @@ export default function App() {
 
       {screen === "menu" && (
         <MainMenu
-          onPortal={() => setScreen("portal")}
-          onQuickMatch={() => setScreen("game")}
+          onPortal={() => openMode("real")}
+          onDemo={() => openMode("demo")}
+          onQuickMatch={quickMatch}
           onBack={() => setScreen("welcome")}
         />
       )}
 
       {screen === "portal" && (
         <Portal
-          onQuickMatch={() => setScreen("game")}
-          onLaunchMatch={(t, m) => {
-            console.log("Tournament match selected:", t, m);
-            setScreen("game");
-          }}
+          onQuickMatch={quickMatch}
+          onLaunchMatch={launchTournamentMatch}
           onBackToWelcome={() => setScreen("welcome")}
         />
       )}
 
-      {screen === "game" &&
-        (match.started ? (
-          <MatchPage match={match} dispatch={dispatch} />
-        ) : (
-          <SetupPage match={match} dispatch={dispatch} />
-        ))}
+      {screen === "demo" && (
+        <Portal
+          key={demoKey}
+          demo
+          onDemoReset={() => setDemoKey((k) => k + 1)}
+          onQuickMatch={quickMatch}
+          onLaunchMatch={launchTournamentMatch}
+          onBackToWelcome={() => setScreen("menu")}
+        />
+      )}
+
+      {screen === "game" && (
+        <>
+          <div className="sticky top-0 z-[60] border-b border-white/10 bg-court-950/95 px-3 py-2 text-left backdrop-blur">
+            <button
+              type="button"
+              onClick={leaveGame}
+              className="cursor-pointer rounded-full border border-white/25 bg-court-800 px-4 py-1.5 text-xs font-bold text-white hover:bg-court-700"
+            >
+              ← {launched ? "Dashboard" : "Menu"}
+              {launched && match.winner !== null ? " (save result)" : ""}
+            </button>
+          </div>
+          {match.started ? (
+            <MatchPage match={match} dispatch={dispatch} />
+          ) : (
+            <SetupPage match={match} dispatch={dispatch} />
+          )}
+        </>
+      )}
     </>
   );
 }

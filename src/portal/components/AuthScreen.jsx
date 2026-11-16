@@ -8,59 +8,153 @@ import ProfileForm from "./ProfileForm.jsx";
 import { Button, Card, Field, Logo, inputClass } from "./ui.jsx";
 
 const emptyPhone = { countryCode: DEFAULT_COUNTRY, national: "" };
-
 export default function AuthScreen({ onQuickMatch, onBackToWelcome }) {
-  const [mode, setMode] = useState("login"); // login | signup
+  const [mode, setMode] = useState("login");
 
   return (
-    <main className="lafs min-h-screen bg-gradient-to-b from-court-950 via-court-900 to-court-800 px-4 py-8 text-white">
-      <div className="mx-auto w-full max-w-md">
-        <div className="mb-6 flex items-center justify-between">
+    <main className="lafs relative min-h-screen overflow-hidden bg-court-950 px-4 py-6 text-white sm:px-6 lg:px-10">
+      {/* Manga-style background details */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-20"
+        style={{
+          backgroundImage:
+            "repeating-linear-gradient(125deg, transparent 0px, transparent 34px, rgba(255,255,255,.12) 35px, transparent 37px)",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-40 top-20 h-96 w-96 rounded-full bg-coral/20 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-40 right-0 h-96 w-96 rounded-full bg-sky-500/20 blur-3xl"
+      />
+
+      <div className="relative z-10 mx-auto max-w-6xl">
+        {/* Header */}
+        <header className="mb-8 flex items-center justify-between">
           <Logo />
           {onBackToWelcome && (
             <button
               type="button"
               onClick={onBackToWelcome}
-              className="text-sm text-white/60 hover:text-white"
+              className="border-2 border-white/20 bg-white/5 px-4 py-2 text-sm font-black uppercase tracking-wide transition hover:border-gold hover:text-gold"
             >
-              ← Home
+              ← Back to Home
             </button>
           )}
+        </header>
+
+        <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
+          {/* Anime introduction */}
+          <section className="space-y-5">
+            <div className="inline-flex -rotate-2 items-center border-2 border-gold bg-gold px-4 py-2 text-xs font-black uppercase tracking-[0.2em] text-court-950 shadow-[4px_4px_0_#020617]">
+              THE COURT IS CALLING
+            </div>
+
+            <h1 className="max-w-xl text-4xl font-black uppercase italic leading-[0.95] tracking-tight sm:text-6xl">
+              YOUR
+              <span className="block text-coral">NEXT</span>
+              <span className="block text-white">VOLLEYBALL</span>
+              <span className="block text-gold">CHAPTER.</span>
+            </h1>
+
+            <p className="max-w-md border-l-4 border-coral pl-4 text-sm leading-relaxed text-white/65 sm:text-base">
+              Create tournaments. Build your squad. Step onto the court. Your
+              Love at First Spike journey starts here.
+            </p>
+
+            <div className="overflow-hidden border-[3px] border-court-700 bg-court-900 shadow-[8px_8px_0_#020617]">
+              <img
+                src={`${import.meta.env.BASE_URL}images/lafs-character-universe.png`}
+                alt="Original Love at First Spike volleyball characters"
+                className="block max-h-72 w-full object-cover object-center sm:max-h-96"
+              />
+              <div className="flex items-center justify-between border-t-2 border-court-700 px-4 py-3">
+                <span className="text-xs font-black uppercase tracking-widest text-gold">
+                  LAFS CHARACTER UNIVERSE
+                </span>
+                <span className="text-xs font-black italic text-white/40">
+                  VOL. 01
+                </span>
+              </div>
+            </div>
+
+            <div className="hidden flex-wrap gap-2 sm:flex">
+              {["CREATE", "COMPETE", "CONNECT"].map((item, index) => (
+                <span
+                  key={item}
+                  className="border border-white/20 bg-white/5 px-3 py-2 text-[10px] font-black tracking-[0.2em] text-white/65"
+                >
+                  0{index + 1} / {item}
+                </span>
+              ))}
+            </div>
+          </section>
+
+          {/* Login / Signup panel */}
+          <section className="relative">
+            <div className="absolute -right-2 -top-3 z-20 rotate-6 border-2 border-court-950 bg-gold px-3 py-1 text-[10px] font-black uppercase tracking-widest text-court-950 shadow-[3px_3px_0_#020617]">
+              PLAYER ACCESS
+            </div>
+
+            <div className="border-[3px] border-court-700 bg-court-900 p-4 shadow-[8px_8px_0_#020617] sm:p-6">
+              <div className="mb-5 border-b-2 border-white/10 pb-4">
+                <p className="text-xs font-black uppercase tracking-[0.25em] text-coral">
+                  LOVE AT FIRST SPIKE
+                </p>
+                <h2 className="mt-2 text-2xl font-black uppercase italic">
+                  {mode === "login" ? "WELCOME BACK!" : "JOIN THE SQUAD!"}
+                </h2>
+                <p className="mt-1 text-xs text-white/45">
+                  {mode === "login"
+                    ? "Your court is waiting for you."
+                    : "Every great player starts somewhere."}
+                </p>
+              </div>
+
+              <div className="mb-5 grid grid-cols-2 gap-2 border-2 border-court-950 bg-court-950 p-1.5">
+                {[
+                  ["login", "LOG IN"],
+                  ["signup", "SIGN UP"],
+                ].map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setMode(id)}
+                    aria-pressed={mode === id}
+                    className={`py-3 text-sm font-black uppercase italic tracking-wider transition ${
+                      mode === id
+                        ? "bg-gradient-to-r from-gold to-coral text-court-950 shadow-[3px_3px_0_#020617]"
+                        : "text-white/45 hover:bg-white/5 hover:text-white"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="min-w-0">
+                {mode === "login" ? <LoginForm /> : <SignupFlow />}
+              </div>
+            </div>
+
+            {onQuickMatch && (
+              <button
+                type="button"
+                onClick={onQuickMatch}
+                className="mt-5 w-full border-2 border-white/20 bg-white/5 px-4 py-3 text-sm font-black uppercase tracking-wide text-white/70 transition hover:border-sky-400 hover:text-sky-300"
+              >
+                Skip login: Start a quick match →
+              </button>
+            )}
+          </section>
         </div>
 
-        <div className="mb-4 grid grid-cols-2 rounded-2xl bg-white/10 p-1">
-          {[
-            ["login", "Log in"],
-            ["signup", "Sign up"],
-          ].map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setMode(id)}
-              className={`rounded-xl py-2.5 text-sm font-black uppercase tracking-wide transition ${
-                mode === id
-                  ? "bg-gold text-court-900"
-                  : "text-white/70 hover:text-white"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <Card className="p-5">
-          {mode === "login" ? <LoginForm /> : <SignupFlow />}
-        </Card>
-
-        {onQuickMatch && (
-          <button
-            type="button"
-            onClick={onQuickMatch}
-            className="mt-5 w-full rounded-2xl border border-white/20 py-3 text-sm font-bold text-white/80 hover:bg-white/10"
-          >
-            Skip login: start a quick match →
-          </button>
-        )}
+        <footer className="mt-10 border-t border-white/10 pt-4 text-center text-[10px] font-bold uppercase tracking-[0.25em] text-white/30">
+          LOVE AT FIRST SPIKE · EVERY POINT TELLS A STORY
+        </footer>
       </div>
     </main>
   );

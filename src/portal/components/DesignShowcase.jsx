@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
@@ -24,8 +23,7 @@ function MangaPanel({ number, eyebrow, title, children, className = "" }) {
       <div
         className="pointer-events-none absolute inset-0 opacity-[0.09]"
         style={{
-          backgroundImage:
-            "radial-gradient(#0f172a 1px, transparent 1px)",
+          backgroundImage: "radial-gradient(#0f172a 1px, transparent 1px)",
           backgroundSize: "7px 7px",
         }}
       />
@@ -97,8 +95,7 @@ export default function DesignShowcase() {
       <div
         className="pointer-events-none fixed inset-0 opacity-[0.12]"
         style={{
-          backgroundImage:
-            "radial-gradient(#94a3b8 1px, transparent 1px)",
+          backgroundImage: "radial-gradient(#94a3b8 1px, transparent 1px)",
           backgroundSize: "12px 12px",
         }}
       />
@@ -124,8 +121,8 @@ export default function DesignShowcase() {
               <span className="block text-coral">a story to spike.</span>
             </h2>
             <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/60">
-              Build your team, choose your position, challenge your rivals
-              and create your tournament story.
+              Build your team, choose your position, challenge your rivals and
+              create your tournament story.
             </p>
           </div>
 
@@ -147,7 +144,6 @@ export default function DesignShowcase() {
             </span>
           </div>
         </div>
-
 
         {/* LAFS Character Universe */}
         <section className="space-y-5">
@@ -231,7 +227,6 @@ export default function DesignShowcase() {
 
         {/* Component showcase */}
         <div className="flex items-end justify-between border-b-2 border-white/20 pb-3">
-
           <div>
             <p className="text-xs font-black uppercase tracking-[0.3em] text-gold">
               Equipment check
@@ -246,11 +241,7 @@ export default function DesignShowcase() {
         </div>
 
         <div className="grid gap-6 md:grid-cols-2">
-          <MangaPanel
-            number="01"
-            eyebrow="Power move"
-            title="Spike button"
-          >
+          <MangaPanel number="01" eyebrow="Power move" title="Spike button">
             <div className="space-y-4">
               <SpikeButton
                 success={success}
@@ -284,8 +275,8 @@ export default function DesignShowcase() {
             className="md:col-span-2"
           >
             <p className="mb-5 max-w-2xl text-sm leading-relaxed text-court-600">
-              Every position matters. Choose your primary position and
-              build your tactical versatility.
+              Every position matters. Choose your primary position and build
+              your tactical versatility.
             </p>
 
             <PositionSelector

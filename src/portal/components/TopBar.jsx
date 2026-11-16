@@ -2,7 +2,12 @@ import { useState } from "react";
 import { useAuth } from "../AuthContext.jsx";
 import { Logo } from "./ui.jsx";
 
-export default function TopBar({ onQuickMatch, onEditProfile, onResetDemo }) {
+export default function TopBar({
+  onQuickMatch,
+  onEditProfile,
+  onResetDemo,
+  resetLabel = "Reset demo data",
+}) {
   const { user, view, switchView, isHybrid, isPlayer, logout } = useAuth();
   const [open, setOpen] = useState(false);
 
@@ -28,13 +33,45 @@ export default function TopBar({ onQuickMatch, onEditProfile, onResetDemo }) {
               <span aria-hidden>▾</span>
             </button>
             {open && (
-              <div role="menu" className="absolute right-0 mt-2 w-56 overflow-hidden rounded-2xl bg-white py-1 text-sm text-court-900 shadow-2xl">
+              <div
+                role="menu"
+                className="absolute right-0 mt-2 w-56 overflow-hidden rounded-2xl bg-white py-1 text-sm text-court-900 shadow-2xl"
+              >
                 {isPlayer && (
-                  <MenuItem onClick={() => { setOpen(false); onEditProfile(); }}>Edit my player profile</MenuItem>
+                  <MenuItem
+                    onClick={() => {
+                      setOpen(false);
+                      onEditProfile();
+                    }}
+                  >
+                    Edit my player profile
+                  </MenuItem>
                 )}
-                <MenuItem onClick={() => { setOpen(false); onQuickMatch(); }}>Quick match (no tournament)</MenuItem>
-                <MenuItem onClick={() => { setOpen(false); onResetDemo(); }}>Reset demo data</MenuItem>
-                <MenuItem onClick={() => { setOpen(false); logout(); }} danger>Log out</MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    setOpen(false);
+                    onQuickMatch();
+                  }}
+                >
+                  Quick match (no tournament)
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    setOpen(false);
+                    onResetDemo();
+                  }}
+                >
+                  {resetLabel}
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    setOpen(false);
+                    logout();
+                  }}
+                  danger
+                >
+                  Log out
+                </MenuItem>
               </div>
             )}
           </div>
@@ -63,7 +100,9 @@ function ViewToggle({ view, onChange }) {
           type="button"
           onClick={() => onChange(id)}
           className={`rounded-lg px-3 py-1.5 text-sm font-black uppercase tracking-wide transition ${
-            view === id ? "bg-gold text-court-900" : "text-white/70 hover:text-white"
+            view === id
+              ? "bg-gold text-court-900"
+              : "text-white/70 hover:text-white"
           }`}
         >
           {label}

@@ -133,10 +133,13 @@ export function createMatch({ rules, names, setup } = {}) {
 // Checks a saved match from localStorage so a damaged save never crashes the app.
 export function isValidMatch(m) {
   try {
-    const player = (p) => p && typeof p.id === "number" && typeof p.label === "string";
-    const lineup = (l) => Array.isArray(l) && l.length === 6 && l.every((p) => player(p));
+    const player = (p) =>
+      p && typeof p.id === "number" && typeof p.label === "string";
+    const lineup = (l) =>
+      Array.isArray(l) && l.length === 6 && l.every((p) => player(p));
     const list = (l) => Array.isArray(l) && l.every((p) => player(p));
-    const pair = (a, f) => Array.isArray(a) && a.length === 2 && a.every((x) => f(x));
+    const pair = (a, f) =>
+      Array.isArray(a) && a.length === 2 && a.every((x) => f(x));
     const text = (t) => typeof t === "string";
     const six = (c) => Array.isArray(c) && c.length === 6 && c.every(text);
 
@@ -173,12 +176,16 @@ export function isDecidingSet(state) {
 }
 
 export function pointsToWin(state) {
-  return isDecidingSet(state) ? state.rules.decidingPoints : state.rules.setPoints;
+  return isDecidingSet(state)
+    ? state.rules.decidingPoints
+    : state.rules.setPoints;
 }
 
 // True before the first point of a set.
 export function isSetFresh(state) {
-  return state.winner === null && state.points[0] === 0 && state.points[1] === 0;
+  return (
+    state.winner === null && state.points[0] === 0 && state.points[1] === 0
+  );
 }
 
 // What still has to be fixed before the match can start. One list of messages per team.
@@ -190,30 +197,39 @@ export function setupProblems(state) {
     const libero = state.setup.libero[team];
 
     if (labels.length === 0) {
-      problems.push("Enter the players' jersey numbers or names, separated by commas.");
+      problems.push(
+        "Enter the players' jersey numbers or names, separated by commas.",
+      );
       return problems;
     }
-    if (labels.length > MAX_ROSTER) problems.push(`At most ${MAX_ROSTER} players per team.`);
+    if (labels.length > MAX_ROSTER)
+      problems.push(`At most ${MAX_ROSTER} players per team.`);
 
     const tooLong = labels.filter((l) => l.length > MAX_LABEL);
     if (tooLong.length > 0) {
-      problems.push(`Too long (max ${MAX_LABEL} characters): ${tooLong.join(", ")}.`);
+      problems.push(
+        `Too long (max ${MAX_LABEL} characters): ${tooLong.join(", ")}.`,
+      );
     }
 
     const dup = findDuplicates(labels);
-    if (dup.length > 0) problems.push(`Listed more than once: ${dup.join(", ")}.`);
+    if (dup.length > 0)
+      problems.push(`Listed more than once: ${dup.join(", ")}.`);
 
     const needed = libero ? 7 : 6;
     if (labels.length < needed) {
       problems.push(
         libero
           ? "Need at least 7 players: 6 on court plus the libero."
-          : "Need at least 6 players."
+          : "Need at least 6 players.",
       );
     }
 
     const chosen = court.filter(Boolean).length;
-    if (chosen < 6) problems.push(`Choose a player for every court position (${chosen} of 6).`);
+    if (chosen < 6)
+      problems.push(
+        `Choose a player for every court position (${chosen} of 6).`,
+      );
 
     return problems;
   });
@@ -222,7 +238,8 @@ export function setupProblems(state) {
 // Libero rules (FIVB): the libero may only replace a BACK-row player (positions 1, 5, 6),
 // cannot serve, and replacements are free and unlimited (they are not substitutions).
 export function canLiberoEnter(state, team, courtIndex) {
-  if (!state.started || state.winner !== null || state.activeTimeout) return false;
+  if (!state.started || state.winner !== null || state.activeTimeout)
+    return false;
   if (!state.libero[team] || state.liberoCover[team]) return false; // no libero, or already on court
   if (!BACK_ROW.includes(courtIndex)) return false;
   if (courtIndex === 0 && state.serving === team) return false; // position 1 of the serving team serves
@@ -252,7 +269,11 @@ function fixLibero(state, team) {
 
   return {
     ...state,
-    lineups: setTeam(state.lineups, team, lineup.map((p, i) => (i === idx ? cover : p))),
+    lineups: setTeam(
+      state.lineups,
+      team,
+      lineup.map((p, i) => (i === idx ? cover : p)),
+    ),
     liberoCover: setTeam(state.liberoCover, team, null),
   };
 }
@@ -264,26 +285,40 @@ function withSetup(state, team, patch) {
     ...state,
     setup: {
       rosterText:
-        patch.rosterText !== undefined ? setTeam(s.rosterText, team, patch.rosterText) : s.rosterText,
-      court: patch.court !== undefined ? setTeam(s.court, team, patch.court) : s.court,
-      libero: patch.libero !== undefined ? setTeam(s.libero, team, patch.libero) : s.libero,
+        patch.rosterText !== undefined
+          ? setTeam(s.rosterText, team, patch.rosterText)
+          : s.rosterText,
+      court:
+        patch.court !== undefined
+          ? setTeam(s.court, team, patch.court)
+          : s.court,
+      libero:
+        patch.libero !== undefined
+          ? setTeam(s.libero, team, patch.libero)
+          : s.libero,
     },
   };
 }
 
 // Turn the setup page data for one team into real players.
 function buildTeam(setup, team) {
-  const players = parseRoster(setup.rosterText[team]).map((label, id) => ({ id, label }));
+  const players = parseRoster(setup.rosterText[team]).map((label, id) => ({
+    id,
+    label,
+  }));
   const find = (label) => players.find((p) => p.label === label);
   const lineup = setup.court[team].map(find);
   const lib = setup.libero[team] ? find(setup.libero[team]) || null : null;
   const onCourt = new Set(lineup.filter(Boolean).map((p) => p.id));
-  const reserves = players.filter((p) => !onCourt.has(p.id) && !(lib && p.id === lib.id));
+  const reserves = players.filter(
+    (p) => !onCourt.has(p.id) && !(lib && p.id === lib.id),
+  );
   return { lineup, lib, reserves };
 }
 
 function scorePoint(state, team) {
-  if (!state.started || state.winner !== null || state.activeTimeout) return state;
+  if (!state.started || state.winner !== null || state.activeTimeout)
+    return state;
 
   const other = 1 - team;
   const history = [...state.history, snapshot(state)];
@@ -305,13 +340,17 @@ function scorePoint(state, team) {
 
   const target = pointsToWin(state);
   const wonSet =
-    points[team] >= target && points[team] - points[other] >= state.rules.minLead;
+    points[team] >= target &&
+    points[team] - points[other] >= state.rules.minLead;
 
   if (!wonSet) return next;
 
   const sets = [...state.sets];
   sets[team] += 1;
-  const setHistory = [...state.setHistory, { set: state.currentSet, points, winner: team }];
+  const setHistory = [
+    ...state.setHistory,
+    { set: state.currentSet, points, winner: team },
+  ];
 
   // Match over: keep the final set score on screen.
   if (sets[team] >= setsToWin(state.rules)) {
@@ -343,14 +382,18 @@ export function reducer(state, action) {
     case "SET_RULES": {
       if (state.started) return state;
       const rules = sanitizeRules(state.rules, action.rules);
-      return { ...state, rules, timeouts: [rules.timeoutsPerSet, rules.timeoutsPerSet] };
+      return {
+        ...state,
+        rules,
+        timeouts: [rules.timeoutsPerSet, rules.timeoutsPerSet],
+      };
     }
 
     case "SET_NAME":
       return {
         ...state,
         names: state.names.map((n, i) =>
-          i === action.team ? action.name.slice(0, 24) : n
+          i === action.team ? action.name.slice(0, 24) : n,
         ),
       };
 
@@ -370,19 +413,30 @@ export function reducer(state, action) {
     case "SET_COURT": {
       if (state.started) return state;
       const { team, index, value } = action;
-      if (value !== "" && !parseRoster(state.setup.rosterText[team]).includes(value)) return state;
+      if (
+        value !== "" &&
+        !parseRoster(state.setup.rosterText[team]).includes(value)
+      )
+        return state;
       const court = state.setup.court[team].map((c, i) =>
-        i === index ? value : value !== "" && c === value ? "" : c
+        i === index ? value : value !== "" && c === value ? "" : c,
       );
-      const libero = state.setup.libero[team] === value ? "" : state.setup.libero[team];
+      const libero =
+        state.setup.libero[team] === value ? "" : state.setup.libero[team];
       return withSetup(state, team, { court, libero });
     }
 
     case "SET_LIBERO": {
       if (state.started) return state;
       const { team, value } = action;
-      if (value !== "" && !parseRoster(state.setup.rosterText[team]).includes(value)) return state;
-      const court = state.setup.court[team].map((c) => (value !== "" && c === value ? "" : c));
+      if (
+        value !== "" &&
+        !parseRoster(state.setup.rosterText[team]).includes(value)
+      )
+        return state;
+      const court = state.setup.court[team].map((c) =>
+        value !== "" && c === value ? "" : c,
+      );
       return withSetup(state, team, { libero: value, court });
     }
 
@@ -392,7 +446,9 @@ export function reducer(state, action) {
       const { team } = action;
       const labels = parseRoster(state.setup.rosterText[team]);
       const libero = state.setup.libero[team];
-      const pool = labels.filter((l, i) => l !== libero && labels.indexOf(l) === i);
+      const pool = labels.filter(
+        (l, i) => l !== libero && labels.indexOf(l) === i,
+      );
       return withSetup(state, team, {
         court: Array.from({ length: 6 }, (_, i) => pool[i] || ""),
       });
@@ -413,7 +469,8 @@ export function reducer(state, action) {
       if (state.started) return state;
       if (setupProblems(state).some((list) => list.length > 0)) return state;
       const built = [0, 1].map((t) => buildTeam(state.setup, t));
-      if (built.some((b) => b.lineup.length !== 6 || b.lineup.some((p) => !p))) return state;
+      if (built.some((b) => b.lineup.length !== 6 || b.lineup.some((p) => !p)))
+        return state;
 
       const lineups = built.map((b) => b.lineup);
       const reserves = built.map((b) => b.reserves);
@@ -443,7 +500,7 @@ export function reducer(state, action) {
       if (!isSetFresh(state)) return state;
       return fixLibero(
         { ...state, serving: action.team, firstServer: action.team },
-        action.team
+        action.team,
       );
 
     // ---------- Match ----------
@@ -458,7 +515,8 @@ export function reducer(state, action) {
         names: state.names, // undo never reverts a rename
         rules: state.rules,
         // Timeouts already taken stay taken, unless undo goes back into the previous set.
-        timeouts: last.currentSet === state.currentSet ? state.timeouts : last.timeouts,
+        timeouts:
+          last.currentSet === state.currentSet ? state.timeouts : last.timeouts,
         activeTimeout: null,
         history: state.history.slice(0, -1),
       };
@@ -479,7 +537,10 @@ export function reducer(state, action) {
       return {
         ...state,
         timeouts,
-        activeTimeout: { team, endsAt: now + state.rules.timeoutSeconds * 1000 },
+        activeTimeout: {
+          team,
+          endsAt: now + state.rules.timeoutSeconds * 1000,
+        },
       };
     }
 
@@ -489,17 +550,19 @@ export function reducer(state, action) {
     // Swap a court player with a reserve.
     case "SUBSTITUTE": {
       const { team, courtIndex, reserveIndex } = action;
-      if (!state.started || state.winner !== null || state.activeTimeout) return state;
+      if (!state.started || state.winner !== null || state.activeTimeout)
+        return state;
       const onCourt = state.lineups[team][courtIndex];
       if (!onCourt || !state.reserves[team][reserveIndex]) return state;
       // The libero is not substituted: tap the libero to take them off instead.
-      if (state.libero[team] && onCourt.id === state.libero[team].id) return state;
+      if (state.libero[team] && onCourt.id === state.libero[team].id)
+        return state;
 
       const [lineup, reserves] = swapIn(
         state.lineups[team],
         state.reserves[team],
         courtIndex,
-        reserveIndex
+        reserveIndex,
       );
       const next = {
         ...state,
@@ -513,7 +576,7 @@ export function reducer(state, action) {
           state.startLineups[team],
           state.startReserves[team],
           courtIndex,
-          reserveIndex
+          reserveIndex,
         );
         return {
           ...next,
@@ -525,7 +588,11 @@ export function reducer(state, action) {
       // Mid-set: it counts as a substitution and can be undone.
       const subsUsed = [...state.subsUsed];
       subsUsed[team] += 1;
-      return { ...next, subsUsed, history: [...state.history, snapshot(state)] };
+      return {
+        ...next,
+        subsUsed,
+        history: [...state.history, snapshot(state)],
+      };
     }
 
     // Libero comes on for a back-row player. Not counted as a substitution.
@@ -539,17 +606,20 @@ export function reducer(state, action) {
         lineups: setTeam(
           state.lineups,
           team,
-          state.lineups[team].map((p, i) => (i === courtIndex ? libero : p))
+          state.lineups[team].map((p, i) => (i === courtIndex ? libero : p)),
         ),
         liberoCover: setTeam(state.liberoCover, team, covered),
       };
-      return isSetFresh(state) ? next : { ...next, history: [...state.history, snapshot(state)] };
+      return isSetFresh(state)
+        ? next
+        : { ...next, history: [...state.history, snapshot(state)] };
     }
 
     // Libero goes off; the player they replaced comes back into the same spot.
     case "LIBERO_OUT": {
       const { team } = action;
-      if (!state.started || state.winner !== null || state.activeTimeout) return state;
+      if (!state.started || state.winner !== null || state.activeTimeout)
+        return state;
       const libero = state.libero[team];
       const cover = state.liberoCover[team];
       if (!libero || !cover) return state;
@@ -560,16 +630,24 @@ export function reducer(state, action) {
         lineups: setTeam(
           state.lineups,
           team,
-          state.lineups[team].map((p, i) => (i === idx ? cover : p))
+          state.lineups[team].map((p, i) => (i === idx ? cover : p)),
         ),
         liberoCover: setTeam(state.liberoCover, team, null),
       };
-      return isSetFresh(state) ? next : { ...next, history: [...state.history, snapshot(state)] };
+      return isSetFresh(state)
+        ? next
+        : { ...next, history: [...state.history, snapshot(state)] };
     }
-
+    // Replace the whole match (used when the portal launches a tournament match).
+    case "LOAD_MATCH":
+      return isValidMatch(action.match) ? action.match : state;
     // Back to the setup page (rules, names, players and libero are kept).
     case "RESET":
-      return createMatch({ rules: state.rules, names: state.names, setup: state.setup });
+      return createMatch({
+        rules: state.rules,
+        names: state.names,
+        setup: state.setup,
+      });
 
     default:
       return state;
