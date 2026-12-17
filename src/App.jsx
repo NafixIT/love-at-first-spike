@@ -1,9 +1,11 @@
+﻿import QuickMatchSetup from "./QuickMatchSetup.jsx";
 // src/App.jsx
 import { buildEngineMatch } from "./portal/lib/engineBridge.js";
 import * as db from "./portal/lib/db.js";
 import Portal from "./portal/Portal.jsx";
 import { useEffect, useReducer, useRef, useState } from "react";
 import WelcomeScreen from "./WelcomeScreen.jsx";
+import MatchCutscene from "./MatchCutscene.jsx";
 import {
   createMatch,
   reducer,
@@ -21,12 +23,76 @@ import {
 } from "./matchEngine.js";
 
 const STORAGE_KEY = "love-at-first-spike-match-v4";
-const COLORS = ["#f97316", "#38bdf8"]; // team accent colors
-const CARD_BG = "#1e293b";
+const DEFAULT_TEAM_COLORS = ["#f97316", "#38bdf8"];
+const TEAM_COLORS_KEY = "love-at-first-spike-team-colors-v1";
 
-// Cutout images for the setup page slideshow (files live in the project's public folder).
-const BASE = import.meta.env.BASE_URL;
-const SLIDES = [`${BASE}kageyama.png`, `${BASE}kag2.png`];
+function hexToRgb(hex) {
+  const value = hex.replace("#", "");
+  return {
+    r: parseInt(value.slice(0, 2), 16),
+    g: parseInt(value.slice(2, 4), 16),
+    b: parseInt(value.slice(4, 6), 16),
+  };
+}
+
+function hexToRgba(hex, alpha) {
+  const { r, g, b } = hexToRgb(hex);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function relativeLuminance(hex) {
+  const { r, g, b } = hexToRgb(hex);
+  const linear = [r, g, b].map((v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+}
+
+function contrastRatio(a, b) {
+  const values = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  return (values[0] + 0.05) / (values[1] + 0.05);
+}
+
+function getLiberoColor(teamColors) {
+  const candidates = [
+    "#a855f7", "#22c55e", "#ec4899", "#facc15", "#ef4444",
+    "#14b8a6", "#e879f9", "#84cc16", "#6366f1", "#f43f5e",
+    "#d946ef", "#0d9488", "#7c3aed", "#65a30d",
+  ];
+
+  return candidates
+    .map((candidate) => {
+      const scores = teamColors.map((teamColor) => {
+        const a = hexToRgb(candidate);
+        const b = hexToRgb(teamColor);
+        const distance = Math.sqrt(
+          (a.r - b.r) ** 2 + (a.g - b.g) ** 2 + (a.b - b.b) ** 2,
+        ) / 441.67295593;
+        const contrast = Math.min(contrastRatio(candidate, teamColor) / 7, 1);
+        return distance * 0.65 + contrast * 0.35;
+      });
+      return { color: candidate, score: Math.min(...scores) };
+    })
+    .sort((a, b) => b.score - a.score)[0].color;
+}
+
+function loadTeamColors() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(TEAM_COLORS_KEY));
+    if (
+      Array.isArray(saved) &&
+      saved.length === 2 &&
+      saved.every((color) => /^#[0-9a-fA-F]{6}$/.test(color))
+    ) {
+      return saved;
+    }
+  } catch {
+    /* use defaults */
+  }
+  return [...DEFAULT_TEAM_COLORS];
+}
+const CARD_BG = "#1e293b";
 
 // Court geometry. Lineup index k is court position k + 1.
 // position -> [column, row]. Row 0 is the front row (next to the net).
@@ -129,26 +195,9 @@ const CSS = `
   to { transform: none; filter: none; }
 }
 
-/* Setup page: character cutouts cross-fade inside their panel */
-.cutout {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  height: 94%;
-  width: auto;
-  max-width: 96%;
-  object-fit: contain;
-  opacity: 0;
-  transform: translateX(-50%) translateY(14px) scale(.98);
-  transition: opacity 900ms ease, transform 900ms ease;
-  filter: drop-shadow(0 8px 16px rgba(0,0,0,.35));
-  pointer-events: none;
-}
-.cutout.active { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
-
 @media (prefers-reduced-motion: reduce) {
   .tile, .pop, .target, .ballIn, .ballBounce, .ballSpin, .ballShadow,
-  .swoosh, .scorePop, .cutout, .pointBtn {
+  .swoosh, .scorePop, .pointBtn {
     animation: none !important;
     transition: none !important;
   }
@@ -204,64 +253,6 @@ function labelFontSize(label) {
 // SETUP PAGE
 // =====================================================================
 
-// Slideshow of the character cutouts (only shown before the match starts).
-function CutoutSlideshow() {
-  const [index, setIndex] = useState(0);
-
-  useEffect(() => {
-    const id = setInterval(
-      () => setIndex((n) => (n + 1) % SLIDES.length),
-      4500,
-    );
-    return () => clearInterval(id);
-  }, []);
-
-  return (
-    <div style={{ textAlign: "center" }}>
-      <div
-        style={{
-          position: "relative",
-          width: 260,
-          height: 360,
-          borderRadius: 24,
-          overflow: "hidden",
-          background:
-            "linear-gradient(160deg, #fed7aa 0%, #fdba74 55%, #fb923c 100%)",
-          boxShadow: "0 12px 40px rgba(0,0,0,.45)",
-        }}
-      >
-        {SLIDES.map((src, i) => (
-          <img
-            key={src}
-            src={src}
-            alt=""
-            className={i === index ? "cutout active" : "cutout"}
-          />
-        ))}
-      </div>
-      <div
-        style={{
-          display: "flex",
-          gap: 6,
-          justifyContent: "center",
-          marginTop: 10,
-        }}
-      >
-        {SLIDES.map((src, i) => (
-          <span
-            key={src}
-            style={{
-              width: 8,
-              height: 8,
-              borderRadius: "50%",
-              background: i === index ? "#fb923c" : "#475569",
-            }}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
 
 function NumberField({ label, hint, value, limits, disabled, onCommit }) {
   const [min, max] = limits;
@@ -418,8 +409,8 @@ const smallButton = {
   fontSize: 13,
 };
 
-function TeamSetup({ team, match, dispatch }) {
-  const color = COLORS[team];
+function TeamSetup({ team, match, dispatch, colors, onColorChange }) {
+  const color = colors[team];
   const rosterText = match.setup.rosterText[team];
   const court = match.setup.court[team];
   const libero = match.setup.libero[team];
@@ -445,7 +436,7 @@ function TeamSetup({ team, match, dispatch }) {
   return (
     <div
       style={{
-        background: CARD_BG,
+        background: `linear-gradient(155deg, ${hexToRgba(color, 0.28)}, ${CARD_BG} 58%)`,
         borderRadius: 16,
         padding: 20,
         width: 420,
@@ -472,6 +463,40 @@ function TeamSetup({ team, match, dispatch }) {
           marginBottom: 14,
         }}
       />
+
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+          padding: "10px 12px",
+          marginBottom: 14,
+          borderRadius: 10,
+          background: hexToRgba(color, 0.16),
+          border: `1px solid ${hexToRgba(color, 0.55)}`,
+        }}
+      >
+        <div>
+          <div style={{ fontSize: 13, fontWeight: "bold" }}>Team background color</div>
+          <div style={{ fontSize: 11, color: "#cbd5e1" }}>Choose this team's match color</div>
+        </div>
+        <input
+          type="color"
+          aria-label={`Choose Team ${team === 0 ? "A" : "B"} color`}
+          value={color}
+          onChange={(e) => onColorChange(team, e.target.value)}
+          style={{
+            width: 54,
+            height: 40,
+            padding: 3,
+            border: "1px solid #94a3b8",
+            borderRadius: 8,
+            background: "#0f172a",
+            cursor: "pointer",
+          }}
+        />
+      </div>
 
       {/* Who serves first */}
       <div
@@ -672,78 +697,14 @@ function TeamSetup({ team, match, dispatch }) {
   );
 }
 
-function SetupPage({ match, dispatch }) {
-  const ready = setupProblems(match).every((list) => list.length === 0);
-
-  const sectionTitle = (text) => (
-    <h2 style={{ fontSize: 20, margin: "32px 0 14px" }}>{text}</h2>
-  );
-
+function SetupPage({ match, dispatch, colors, onColorChange }) {
   return (
-    <div style={{ padding: 24, maxWidth: 1000, margin: "0 auto" }}>
-      {/* Hero with the character slideshow */}
-      <div
-        style={{
-          display: "flex",
-          gap: 32,
-          alignItems: "center",
-          justifyContent: "center",
-          flexWrap: "wrap",
-          marginBottom: 8,
-        }}
-      >
-        <div style={{ maxWidth: 440, textAlign: "left" }}>
-          <h1 style={{ fontSize: 44, lineHeight: 1.05, marginBottom: 12 }}>
-            Love at First Spike
-          </h1>
-          <p style={{ color: "#cbd5e1", lineHeight: 1.5 }}>
-            Set up your match: choose the rules, list each team's players, pick
-            the starting six and the libero, then confirm to begin.
-          </p>
-        </div>
-        <CutoutSlideshow />
-      </div>
-
-      {sectionTitle("1 · Match rules")}
-      <RulesCard match={match} dispatch={dispatch} />
-
-      {sectionTitle("2 · Teams, players and libero")}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "center",
-          gap: 24,
-          flexWrap: "wrap",
-        }}
-      >
-        <TeamSetup team={0} match={match} dispatch={dispatch} />
-        <TeamSetup team={1} match={match} dispatch={dispatch} />
-      </div>
-
-      <div style={{ textAlign: "center", marginTop: 32, paddingBottom: 24 }}>
-        <button
-          onClick={() => dispatch({ type: "START_MATCH" })}
-          disabled={!ready}
-          style={{
-            padding: "14px 40px",
-            fontSize: 20,
-            fontWeight: "bold",
-            borderRadius: 10,
-            border: "none",
-            background: ready ? "#22c55e" : "#475569",
-            color: ready ? "#052e16" : "#cbd5e1",
-            cursor: ready ? "pointer" : "not-allowed",
-          }}
-        >
-          ✔ Confirm and start match
-        </button>
-        {!ready && (
-          <div style={{ marginTop: 10, fontSize: 13, color: "#fca5a5" }}>
-            Fix the red items above to continue.
-          </div>
-        )}
-      </div>
-    </div>
+    <QuickMatchSetup
+      match={match}
+      dispatch={dispatch}
+      RulesCard={RulesCard}
+      TeamSetup={(props) => <TeamSetup {...props} colors={colors} onColorChange={onColorChange} />}
+    />
   );
 }
 
@@ -751,7 +712,7 @@ function SetupPage({ match, dispatch }) {
 // MATCH PAGE
 // =====================================================================
 
-function TimeoutOverlay({ match, dispatch }) {
+function TimeoutOverlay({ match, dispatch, colors }) {
   const t = match.activeTimeout;
   const endsAt = t ? t.endsAt : null;
   const [now, setNow] = useState(Date.now());
@@ -781,7 +742,7 @@ function TimeoutOverlay({ match, dispatch }) {
   const radius = 70;
   const circumference = 2 * Math.PI * radius;
   const progress = Math.min(1, msLeft / total);
-  const color = COLORS[t.team];
+  const color = colors[t.team];
 
   return (
     <div
@@ -874,9 +835,9 @@ function ServeBall() {
 }
 
 // Court with animated rotation. Tap a player to start a substitution or a libero move.
-function Court({ team, match, selection, onPick, canSub }) {
+function Court({ team, match, selection, onPick, canSub, colors, liberoColor }) {
   const lineup = match.lineups[team];
-  const color = COLORS[team];
+  const color = colors[team];
   const lib = match.libero[team];
   const cover = match.liberoCover[team];
   const sel = selection && selection.team === team ? selection : null;
@@ -989,7 +950,7 @@ function Court({ team, match, selection, onPick, canSub }) {
                   height: "100%",
                   borderRadius: 8,
                   border,
-                  background: isLibero ? "#0e7490" : "#334155",
+                  background: isLibero ? liberoColor : hexToRgba(color, 0.34),
                   color: "white",
                   display: "flex",
                   flexDirection: "column",
@@ -1022,8 +983,9 @@ function Court({ team, match, selection, onPick, canSub }) {
 }
 
 // Libero tile and reserve (substitution) panel beside the court.
-function Reserves({ team, match, selection, onPick, canSub }) {
+function Reserves({ team, match, selection, onPick, canSub, colors, liberoColor }) {
   const reserves = match.reserves[team];
+  const color = colors[team];
   const lib = match.libero[team];
   const cover = match.liberoCover[team];
   const libOnCourt = !!cover;
@@ -1064,11 +1026,11 @@ function Reserves({ team, match, selection, onPick, canSub }) {
                 textAlign: "center",
                 padding: 4,
                 borderRadius: 8,
-                background: libOnCourt ? "#164e63" : "#0e7490",
+                background: libOnCourt ? hexToRgba(liberoColor, 0.72) : liberoColor,
                 border:
                   sel && sel.kind === "libero"
                     ? "2px solid #facc15"
-                    : "2px solid #22d3ee",
+                    : `2px solid ${liberoColor}`,
                 color: "white",
                 fontSize: labelFontSize(lib.label),
                 lineHeight: 1.1,
@@ -1124,7 +1086,7 @@ function Reserves({ team, match, selection, onPick, canSub }) {
                   textAlign: "center",
                   padding: 4,
                   borderRadius: 8,
-                  background: "#334155",
+                  background: hexToRgba(color, 0.34),
                   border: selected
                     ? "2px solid #facc15"
                     : "2px solid transparent",
@@ -1148,8 +1110,8 @@ function Reserves({ team, match, selection, onPick, canSub }) {
   );
 }
 
-function TeamCard({ team, match, dispatch, selection, onPick }) {
-  const color = COLORS[team];
+function TeamCard({ team, match, dispatch, selection, onPick, colors, liberoColor }) {
+  const color = colors[team];
   const finished = match.winner !== null;
   const fresh = isSetFresh(match);
   const serving = match.serving === team;
@@ -1184,7 +1146,7 @@ function TeamCard({ team, match, dispatch, selection, onPick }) {
   return (
     <div
       style={{
-        background: CARD_BG,
+        background: `linear-gradient(155deg, ${hexToRgba(color, 0.34)}, ${CARD_BG} 62%)`,
         borderRadius: 16,
         padding: 24,
         width: 400,
@@ -1339,6 +1301,8 @@ function TeamCard({ team, match, dispatch, selection, onPick }) {
           selection={selection}
           onPick={onPick}
           canSub={canSub}
+          colors={colors}
+          liberoColor={liberoColor}
         />
         <Reserves
           team={team}
@@ -1346,6 +1310,8 @@ function TeamCard({ team, match, dispatch, selection, onPick }) {
           selection={selection}
           onPick={onPick}
           canSub={canSub}
+          colors={colors}
+          liberoColor={liberoColor}
         />
       </div>
 
@@ -1362,7 +1328,7 @@ function TeamCard({ team, match, dispatch, selection, onPick }) {
   );
 }
 
-function SetHistory({ match }) {
+function SetHistory({ match, colors }) {
   return (
     <div style={{ marginTop: 32 }}>
       <h3 style={{ marginBottom: 12 }}>Set history</h3>
@@ -1384,7 +1350,7 @@ function SetHistory({ match }) {
                 background: CARD_BG,
                 borderRadius: 10,
                 padding: "10px 16px",
-                borderBottom: `3px solid ${COLORS[s.winner]}`,
+                borderBottom: `3px solid ${colors[s.winner]}`,
               }}
             >
               <div style={{ fontSize: 12, color: "#94a3b8" }}>Set {s.set}</div>
@@ -1400,7 +1366,7 @@ function SetHistory({ match }) {
   );
 }
 
-function MatchPage({ match, dispatch }) {
+function MatchPage({ match, dispatch, colors, liberoColor }) {
   const [selection, setSelection] = useState(null); // { team, kind: "court" | "reserve" | "libero", index }
 
   // A half-finished substitution is cancelled whenever the game moves on.
@@ -1462,7 +1428,7 @@ function MatchPage({ match, dispatch }) {
   const cannotUndo = match.history.length === 0 || !!match.activeTimeout;
 
   return (
-    <div style={{ padding: 24, maxWidth: 960, margin: "0 auto" }}>
+    <div style={{ padding: 24, maxWidth: 1440, margin: "0 auto" }}>
       <h1 style={{ marginBottom: 8 }}>Love at First Spike</h1>
 
       {finished ? (
@@ -1478,20 +1444,23 @@ function MatchPage({ match, dispatch }) {
         </div>
       )}
 
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "center",
-          gap: 24,
-          flexWrap: "wrap",
-        }}
-      >
-        <TeamCard
+      <MatchCutscene match={match}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "center",
+            gap: 24,
+            flexWrap: "wrap",
+          }}
+        >
+          <TeamCard
           team={0}
           match={match}
           dispatch={dispatch}
           selection={selection}
           onPick={pick}
+          colors={colors}
+          liberoColor={liberoColor}
         />
         <TeamCard
           team={1}
@@ -1499,8 +1468,11 @@ function MatchPage({ match, dispatch }) {
           dispatch={dispatch}
           selection={selection}
           onPick={pick}
+                    colors={colors}
+          liberoColor={liberoColor}
         />
-      </div>
+        </div>
+      </MatchCutscene>
 
       <div
         style={{
@@ -1549,9 +1521,9 @@ function MatchPage({ match, dispatch }) {
         </button>
       </div>
 
-      <SetHistory match={match} />
+      <SetHistory match={match} colors={colors} />
 
-      <TimeoutOverlay match={match} dispatch={dispatch} />
+      <TimeoutOverlay match={match} dispatch={dispatch} colors={colors} />
     </div>
   );
 }
@@ -1685,6 +1657,22 @@ export default function App() {
   // Which tournament match is loaded in the engine, so its result can be saved afterwards.
   const [launched, setLaunched] = useState(loadLaunched); // { tournamentId, matchId, mode } | null
   const [demoKey, setDemoKey] = useState(0); // bump to reload Demo Mode after a reset
+  const [teamColors, setTeamColors] = useState(loadTeamColors);
+  const liberoColor = getLiberoColor(teamColors);
+
+  const changeTeamColor = (team, color) => {
+    setTeamColors((current) =>
+      current.map((existing, index) => (index === team ? color : existing)),
+    );
+  };
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(TEAM_COLORS_KEY, JSON.stringify(teamColors));
+    } catch {
+      /* storage unavailable: keep colors for this session */
+    }
+  }, [teamColors]);
 
   useEffect(() => {
     try {
@@ -1819,12 +1807,15 @@ export default function App() {
             </button>
           </div>
           {match.started ? (
-            <MatchPage match={match} dispatch={dispatch} />
+            <MatchPage match={match} dispatch={dispatch} colors={teamColors} liberoColor={liberoColor} />
           ) : (
-            <SetupPage match={match} dispatch={dispatch} />
+            <SetupPage match={match} dispatch={dispatch} colors={teamColors} onColorChange={changeTeamColor} />
           )}
         </>
       )}
     </>
   );
 }
+
+
+

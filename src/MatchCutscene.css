@@ -1,0 +1,251 @@
+.lafs-cutscene-layout {
+  --hinata: #fb7838;
+  --kageyama: #38bdf8;
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(170px, 245px) minmax(540px, 1fr) minmax(170px, 245px);
+  align-items: center;
+  gap: clamp(8px, 1.2vw, 18px);
+  margin: 10px auto 0;
+  overflow: hidden;
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 8% 55%, rgba(249,115,22,.17), transparent 32%),
+    radial-gradient(ellipse at 92% 55%, rgba(14,165,233,.17), transparent 32%),
+    linear-gradient(180deg, rgba(4,10,22,.94), rgba(7,17,34,.78));
+}
+.lafs-cutscene-scoreboard { min-width: 0; position: relative; z-index: 2; }
+.lafs-cutscene-side {
+  position: relative;
+  min-height: 550px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  overflow: hidden;
+  isolation: isolate;
+}
+.lafs-cutscene-side::before {
+  content: "";
+  position: absolute;
+  inset: 12% -15% 2%;
+  z-index: -2;
+  background: radial-gradient(ellipse at 50% 78%, rgba(249,115,22,.28), transparent 68%);
+  filter: blur(10px);
+}
+.side-kageyama::before { background: radial-gradient(ellipse at 50% 78%, rgba(56,189,248,.26), transparent 68%); }
+.cutscene-atmosphere { position:absolute; inset:0; z-index:-1; overflow:hidden; pointer-events:none; }
+.cutscene-atmosphere i { position:absolute; width:38%; height:1px; top:25%; left:-8%; background:linear-gradient(90deg,transparent,rgba(251,146,60,.7),transparent); transform:rotate(-19deg); animation:cutscene-streak 3.8s linear infinite; }
+.cutscene-atmosphere i:nth-child(2){top:49%;animation-delay:-1.2s;width:29%}
+.cutscene-atmosphere i:nth-child(3){left:auto;right:-8%;top:34%;background:linear-gradient(90deg,transparent,rgba(56,189,248,.7),transparent);transform:rotate(19deg);animation-delay:-.8s}
+.cutscene-atmosphere i:nth-child(4){left:auto;right:-8%;top:68%;background:linear-gradient(90deg,transparent,rgba(56,189,248,.6),transparent);transform:rotate(19deg);animation-delay:-2s}
+.cutscene-atmosphere i:nth-child(5){top:78%;animation-delay:-2.7s}
+.cutscene-dialogue {
+  position:relative;
+  z-index:5;
+  width:min(94%,230px);
+  min-height:88px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:6px;
+  padding:13px 15px;
+  margin:12px 0 2px;
+  color:#172033;
+  background:linear-gradient(145deg,#fff,#fff4e9);
+  border:2px solid var(--hinata);
+  border-radius:17px 17px 17px 5px;
+  box-shadow:0 12px 35px rgba(0,0,0,.35),inset 0 1px rgba(255,255,255,.9);
+  font-size:clamp(11px,1vw,13px);
+  line-height:1.42;
+  font-weight:800;
+  transform-origin:20% 100%;
+}
+.cutscene-dialogue b {font-size:9px;letter-spacing:1.6px;color:#c2410c}
+.cutscene-dialogue span {display:block}
+.dialogue-blue {border-color:var(--kageyama);border-radius:17px 17px 5px 17px;background:linear-gradient(145deg,#fff,#eaf7ff);transform-origin:80% 100%}
+.dialogue-blue b {color:#0369a1}
+.dialogue-current {box-shadow:0 12px 35px rgba(0,0,0,.35),0 0 22px rgba(255,255,255,.14)}
+.dialogue-quiet {opacity:.65;filter:saturate(.65)}
+.cutscene-character {
+  position:relative;
+  width:100%;
+  height:430px;
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  transform-origin:50% 90%;
+  will-change:transform;
+}
+.character-aura {position:absolute;width:90%;height:55%;bottom:7%;border-radius:50%;background:radial-gradient(ellipse,rgba(249,115,22,.3),transparent 68%);filter:blur(12px)}
+.character-kageyama .character-aura {background:radial-gradient(ellipse,rgba(56,189,248,.27),transparent 68%)}
+.character-shadow {position:absolute;bottom:5%;width:62%;height:18px;border-radius:50%;background:#0009;filter:blur(9px)}
+.character-art {position:relative;width:172px;height:365px;filter:drop-shadow(0 15px 13px #0008)}
+.character-head {position:absolute;z-index:5;top:33px;left:48px;width:78px;height:88px;border:2px solid #633b32;border-radius:44% 47% 48% 46%;background:linear-gradient(135deg,#ffe4c9,#d99573);transform:rotate(-3deg);box-shadow:inset -7px -4px 0 #b96f5a22}
+.character-kageyama .character-head {transform:rotate(2deg)}
+.character-ear {position:absolute;top:34px;width:12px;height:22px;border-radius:50%;background:#e5aa89;border:1px solid #8a5548}
+.ear-left{left:-8px}.ear-right{right:-8px}
+.character-hair {position:absolute;z-index:7;top:9px;left:37px;width:99px;height:75px;background:linear-gradient(145deg,#ffad55,#e94e12 70%);border:2px solid #743918;border-radius:45% 50% 28% 30%;clip-path:polygon(0 43%,8% 12%,22% 28%,29% 0,43% 24%,56% 0,68% 24%,84% 6%,84% 31%,100% 27%,91% 78%,72% 100%,17% 94%)}
+.character-hair i {position:absolute;width:25px;height:43px;top:-9px;background:inherit;clip-path:polygon(0 0,100% 0,56% 100%);filter:brightness(1.06)}
+.character-hair i:nth-child(1){left:2px;transform:rotate(-29deg)}
+.character-hair i:nth-child(2){left:20px;top:-17px;transform:rotate(-9deg)}
+.character-hair i:nth-child(3){left:39px;top:-20px;transform:rotate(7deg)}
+.character-hair i:nth-child(4){left:59px;top:-14px;transform:rotate(24deg)}
+.character-hair i:nth-child(5){left:76px;top:-4px;transform:rotate(43deg)}
+.character-hair i:nth-child(6){left:34px;top:22px;width:15px;height:30px}
+.character-kageyama .character-hair {background:linear-gradient(145deg,#34445e,#080e1d 65%);border-color:#050914;clip-path:polygon(0 43%,8% 12%,22% 28%,29% 0,43% 24%,56% 0,68% 24%,84% 6%,84% 31%,100% 27%,91% 78%,72% 100%,17% 94%)}
+.character-eye {position:absolute;top:37px;width:10px;height:13px;border-radius:50% 50% 45% 45%;background:#182235;border:1px solid #f4c4a4;box-shadow:inset 0 -3px #0b1220}
+.eye-left{left:17px}.eye-right{right:16px}
+.character-brow {position:absolute;top:29px;width:17px;height:4px;border-radius:5px;background:#57342e}
+.brow-left{left:13px;transform:rotate(-10deg)}.brow-right{right:12px;transform:rotate(10deg)}
+.character-nose {position:absolute;top:53px;left:39px;width:7px;height:9px;border-right:1px solid #a96c5d;transform:rotate(18deg)}
+.character-mouth {position:absolute;left:32px;bottom:12px;width:17px;height:8px;border-bottom:2px solid #7f1d1d;border-radius:50%}
+.mood-excited .character-mouth,.mood-determined .character-mouth {height:13px;border:2px solid #7f1d1d;border-top:0;border-radius:0 0 50% 50%}
+.mood-focused .character-brow,.mood-serious .character-brow {top:31px}
+.character-neck {position:absolute;top:111px;left:75px;width:27px;height:34px;background:linear-gradient(90deg,#c98268,#efbd9c);z-index:2}
+.character-collar {position:absolute;z-index:4;top:127px;left:43px;width:92px;height:27px;background:#f97316;clip-path:polygon(0 0,50% 100%,100% 0,80% 0,50% 63%,20% 0)}
+.character-jersey {position:absolute;z-index:3;top:137px;left:26px;width:122px;height:143px;border:2px solid #080e19;border-radius:24px 24px 14px 14px;background:linear-gradient(90deg,#101827 0 18%,#f97316 19% 25%,#172033 26% 74%,#f97316 75% 81%,#101827 82%);clip-path:polygon(20% 0,80% 0,100% 18%,88% 100%,12% 100%,0 18%);display:flex;align-items:center;justify-content:center;flex-direction:column;box-shadow:inset 0 0 0 2px #ffffff12}
+.character-jersey span {font-size:51px;line-height:1;color:#fff;font-weight:1000;text-shadow:0 3px 5px #000}
+.character-jersey small {font-size:7px;letter-spacing:2px;color:#ffcfaa;font-weight:900}
+.character-kageyama .character-jersey {background:linear-gradient(90deg,#101827 0 18%,#38bdf8 19% 25%,#172033 26% 74%,#38bdf8 75% 81%,#101827 82%)}
+.character-arm {position:absolute;z-index:2;top:151px;width:29px;height:123px;border:2px solid #70483d;border-radius:20px;background:linear-gradient(90deg,#d28e70,#f5c6a4);transform-origin:top center}
+.character-arm::after {content:"";position:absolute;bottom:-8px;left:2px;width:24px;height:23px;border-radius:45%;background:#efb998}
+.character-arm-left{left:12px;transform:rotate(20deg)}
+.character-arm-right{right:8px;transform:rotate(-17deg)}
+.character-hinata .character-arm-right{transform:rotate(-32deg)}
+.character-shorts {position:absolute;top:263px;left:38px;width:99px;height:61px;background:linear-gradient(90deg,#080e19,#1e293b,#080e19);border:2px solid #050914;clip-path:polygon(0 0,100% 0,91% 100%,55% 87%,45% 87%,9% 100%)}
+.character-leg {position:absolute;top:307px;width:30px;height:61px;border:2px solid #70483d;border-radius:13px;background:linear-gradient(90deg,#c98268,#f4c5a2);transform-origin:top center}
+.leg-left{left:51px;transform:rotate(4deg)}.leg-right{right:47px;transform:rotate(-6deg)}
+.character-leg i {position:absolute;bottom:-5px;left:-7px;width:43px;height:16px;border-radius:8px 15px 5px 5px;background:#f8fafc;border-bottom:5px solid #111827}
+.character-knee-pad {position:absolute;top:312px;left:49px;width:32px;height:20px;border-radius:5px;background:#111827;border:2px solid #475569}
+.character-volleyball {position:absolute;z-index:8;right:-3px;top:186px;width:43px;height:43px;border-radius:50%;background:repeating-conic-gradient(#facc15 0 42deg,#1d4ed8 43deg 88deg);border:2px solid #fef3c7;box-shadow:0 4px 12px #0008}
+.character-volleyball span {position:absolute;inset:7px;border:2px solid #fef3c7;border-radius:50%}
+.character-caption {position:absolute;bottom:0;left:0;right:0;text-align:center;font-size:9px;letter-spacing:2px;font-weight:1000;color:#fdba74;text-shadow:0 2px 8px #000}
+.character-caption span {margin-left:5px;padding:2px 5px;border:1px solid currentColor;border-radius:4px}
+.character-kageyama .character-caption{color:#7dd3fc}
+.character-action-tag {position:absolute;right:2%;top:36%;padding:5px 8px;border:1px solid #fb923c66;border-radius:5px;color:#fed7aa;background:#7c2d1226;font-size:8px;font-weight:1000;letter-spacing:1px;opacity:.8}
+.character-kageyama .character-action-tag{border-color:#38bdf866;color:#bae6fd;background:#0c4a6e33}
+.cutscene-spark {position:absolute;top:38%;font-size:28px;animation:cutscene-spark 2s ease-in-out infinite}
+.spark-orange{left:4%;color:#fb923c}.spark-blue{right:4%;color:#38bdf8}
+.cutscene-impact-flash {position:absolute;inset:0;z-index:6;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 50%,#fff8,transparent 60%)}
+.has-impact .cutscene-impact-flash {animation:cutscene-flash .55s ease-out}
+.cutscene-ball-flight {position:absolute;z-index:7;left:50%;top:17%;font-size:32px;filter:drop-shadow(0 7px 7px #0008);pointer-events:none}
+@keyframes cutscene-streak {0%{translate:-20vw 0;opacity:0}20%{opacity:.8}100%{translate:120vw 0;opacity:0}}
+@keyframes cutscene-spark {0%,100%{opacity:.35;scale:.8}50%{opacity:1;scale:1.2}}
+@keyframes cutscene-flash {0%{opacity:0}15%{opacity:.8}100%{opacity:0}}
+@media(max-width:1250px){.lafs-cutscene-layout{grid-template-columns:minmax(135px,190px) minmax(400px,1fr) minmax(135px,190px)}.character-art{scale:.88}.cutscene-character{height:400px}}
+@media(max-width:980px){.lafs-cutscene-layout{grid-template-columns:minmax(0,1fr)}.lafs-cutscene-side{display:none}.lafs-cutscene-scoreboard{grid-row:1}}
+@media(prefers-reduced-motion:reduce){.lafs-cutscene-layout *, .lafs-cutscene-layout *::before,.lafs-cutscene-layout *::after{animation:none!important;transition:none!important}}
+
+
+/* Character A: original full-body anime artwork */
+.character-hinata .character-art {
+  width: 205px;
+  height: 430px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  filter: drop-shadow(0 15px 13px #0009);
+}
+.character-a-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  user-select: none;
+  -webkit-user-drag: none;
+  transform-origin: 50% 96%;
+  animation: character-a-breathe 3.4s ease-in-out infinite;
+  filter: drop-shadow(0 7px 8px #0005);
+}
+.character-hinata .character-caption {
+  color: #ff9b54;
+  letter-spacing: 2.2px;
+}
+@keyframes character-a-breathe {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(-2px) scaleY(1.006); }
+}
+@media (max-width: 1250px) {
+  .character-hinata .character-art { width: 185px; height: 400px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .character-a-image { animation: none !important; }
+}
+
+
+/* Character B: original Strategic Setter full-body artwork */
+.character-kageyama .character-art {
+  width: 205px;
+  height: 430px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  filter: drop-shadow(0 15px 13px #0009);
+}
+.character-b-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  user-select: none;
+  -webkit-user-drag: none;
+  transform-origin: 50% 96%;
+  animation: character-b-breathe 3.8s ease-in-out infinite;
+  filter: drop-shadow(0 7px 8px #0005);
+}
+.character-kageyama .character-caption {
+  color: #7dd3fc;
+  letter-spacing: 2.2px;
+}
+.character-kageyama .character-aura {
+  background: radial-gradient(ellipse, rgba(56,189,248,.3), transparent 68%);
+}
+.character-kageyama .character-action-tag {
+  border-color: #38bdf866;
+  color: #bae6fd;
+  background: #0c4a6e55;
+}
+@keyframes character-b-breathe {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(-2px) scaleY(1.005); }
+}
+@media (max-width: 1250px) {
+  .character-kageyama .character-art { width: 185px; height: 400px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .character-b-image { animation: none !important; }
+}
+
+
+/* Clear separation between idle breathing and full-body scene choreography. */
+.lafs-cutscene-side .cutscene-character {
+  transform-origin: 50% 92%;
+  will-change: transform;
+}
+.lafs-cutscene-side .character-art {
+  transform-origin: 50% 92%;
+  will-change: transform;
+}
+.character-a-image,
+.character-b-image {
+  backface-visibility: hidden;
+}
+.character-shadow {
+  transform-origin: 50% 50%;
+  transition: transform 180ms ease, opacity 180ms ease;
+}
+.character-active .character-shadow {
+  transform: scaleX(.78);
+  opacity: .72;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lafs-cutscene-side .cutscene-character,
+  .lafs-cutscene-side .character-art {
+    will-change: auto;
+  }
+}
