@@ -1149,8 +1149,11 @@ function TeamCard({ team, match, dispatch, selection, onPick, colors, liberoColo
         background: `linear-gradient(155deg, ${hexToRgba(color, 0.34)}, ${CARD_BG} 62%)`,
         borderRadius: 16,
         padding: 24,
-        width: 400,
-        maxWidth: "100%",
+        width: "100%",
+        minWidth: 0,
+        maxWidth: "none",
+        boxSizing: "border-box",
+        padding: "clamp(8px, 1.8vw, 24px)",
         borderTop: `4px solid ${color}`,
       }}
     >
@@ -1161,7 +1164,9 @@ function TeamCard({ team, match, dispatch, selection, onPick, colors, liberoColo
         }
         style={{
           width: "100%",
-          fontSize: 22,
+          fontSize: "clamp(12px, 2.5vw, 22px)",
+          minWidth: 0,
+          boxSizing: "border-box",
           textAlign: "center",
           padding: 8,
           borderRadius: 8,
@@ -1175,7 +1180,7 @@ function TeamCard({ team, match, dispatch, selection, onPick, colors, liberoColo
         key={match.points[team]}
         className="scorePop"
         style={{
-          fontSize: 96,
+          fontSize: "clamp(40px, 8vw, 96px)",
           fontWeight: "bold",
           lineHeight: 1,
           margin: "20px 0",
@@ -1447,10 +1452,15 @@ function MatchPage({ match, dispatch, colors, liberoColor }) {
       <MatchCutscene match={match}>
         <div
           style={{
-            display: "flex",
-            justifyContent: "center",
-            gap: 24,
-            flexWrap: "wrap",
+            display: "grid",
+            gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)",
+            alignItems: "start",
+            justifyContent: "stretch",
+            gap: "clamp(6px, 1.5vw, 16px)",
+            width: "100%",
+            minWidth: 0,
+            maxWidth: "100%",
+            boxSizing: "border-box",
           }}
         >
           <TeamCard
@@ -1816,6 +1826,7 @@ export default function App() {
     </>
   );
 }
+
 
 
 

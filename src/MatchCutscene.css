@@ -1,4 +1,4 @@
-.lafs-cutscene-layout {
+﻿.lafs-cutscene-layout {
   --hinata: #fb7838;
   --kageyama: #38bdf8;
   position: relative;
@@ -247,5 +247,35 @@
   .lafs-cutscene-side .cutscene-character,
   .lafs-cutscene-side .character-art {
     will-change: auto;
+  }
+}
+
+/* Permanent two-team scoreboard layout: never stack Team B below Team A. */
+.lafs-cutscene-layout {
+  min-width: 0;
+  max-width: 100%;
+}
+.lafs-cutscene-scoreboard {
+  min-width: 0 !important;
+  width: 100%;
+  max-width: 100%;
+  overflow: visible;
+}
+@media (max-width: 980px) {
+  .lafs-cutscene-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .lafs-cutscene-scoreboard {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
+@media (max-width: 600px) {
+  .lafs-cutscene-layout {
+    border-radius: 12px;
+  }
+  .lafs-cutscene-scoreboard {
+    padding-left: 2px;
+    padding-right: 2px;
   }
 }
