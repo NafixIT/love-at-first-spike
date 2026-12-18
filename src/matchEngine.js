@@ -397,7 +397,7 @@ function scorePoint(state, team) {
   };
 }
 
-export function reducer(state, action) {
+function baseReducer(state, action) {
   switch (action.type) {
     // ---------- Setup page ----------
     case "SET_RULES": {
@@ -706,5 +706,93 @@ export function reducer(state, action) {
 
     default:
       return state;
+  }
+}
+
+// ===========================================================================
+// Service-order check and side-switch alerts.
+// The original reducer is kept as baseReducer; this wrapper adds the new actions
+// and decorates POINT. Nothing in the existing rules was changed.
+// ===========================================================================
+
+// Deciding set: the teams switch sides when the first team reaches half the points
+// (8 in a 15-point set).
+function sideSwitchDue(state, points, team) {
+  if (!isDecidingSet(state)) return false;
+  const at = Math.ceil(state.rules.decidingPoints / 2);
+  return points[team] === at && points[1 - team] < at;
+}
+
+// Warnings the scorer (and later the live page) should see right now.
+// Each item: { id, level: "alert", text }.
+export function getWarnings(state) {
+  const out = [];
+  if (!state.started || state.winner !== null) return out;
+
+  const fault = state.serviceFault;
+  if (fault) {
+    out.push({
+      id: "service",
+      level: "alert",
+      text: `Service-order fault: ${state.names[fault.team]} - ${fault.expectedLabel} should be serving, not ${fault.actualLabel}.`,
+    });
+  }
+  if (state.switchAlert) {
+    const at = Math.ceil(state.rules.decidingPoints / 2);
+    out.push({
+      id: "switch",
+      level: "alert",
+      text: `Switch sides now - a team reached ${at} points in the deciding set.`,
+    });
+  }
+  return out;
+}
+
+export function reducer(state, action) {
+  switch (action.type) {
+    // The scorer says who really served. Only the serving team's position-1 player may
+    // serve, so anyone else is a service-order fault (a warning, not an automatic point).
+    case "REPORT_SERVER": {
+      if (!state.started || state.winner !== null || state.activeTimeout)
+        return state;
+      const team = state.serving;
+      const expected = state.lineups[team][0];
+      const actual = state.lineups[team].find((p) => p.id === action.playerId);
+      if (!expected || !actual) return state;
+      if (actual.id === expected.id) return { ...state, serviceFault: null };
+      return {
+        ...state,
+        serviceFault: {
+          team,
+          expectedId: expected.id,
+          expectedLabel: expected.label,
+          actualId: actual.id,
+          actualLabel: actual.label,
+        },
+      };
+    }
+
+    case "DISMISS_ALERT":
+      if (action.kind === "switch") return { ...state, switchAlert: false };
+      if (action.kind === "service") return { ...state, serviceFault: null };
+      return state;
+
+    // A new point clears any service-order warning and may trigger the side switch.
+    case "POINT": {
+      const next = baseReducer(state, action);
+      if (next === state) return state;
+      const sameSet =
+        next.currentSet === state.currentSet && next.winner === state.winner;
+      return {
+        ...next,
+        serviceFault: null,
+        switchAlert: sameSet
+          ? sideSwitchDue(next, next.points, action.team)
+          : false,
+      };
+    }
+
+    default:
+      return baseReducer(state, action);
   }
 }

@@ -1,3 +1,4 @@
+import MatchAlerts from "./MatchAlerts.jsx";
 import QuickMatchSetup from "./QuickMatchSetup.jsx";
 // src/App.jsx
 import { buildEngineMatch } from "./portal/lib/engineBridge.js";
@@ -1574,6 +1575,7 @@ function MatchPage({ match, dispatch, colors, liberoColor }) {
       <SetHistory match={match} colors={colors} />
       <SubstitutionReport match={match} colors={colors} />
 
+      <MatchAlerts match={match} dispatch={dispatch} colors={colors} />
       <TimeoutOverlay match={match} dispatch={dispatch} colors={colors} />
     </div>
   );
