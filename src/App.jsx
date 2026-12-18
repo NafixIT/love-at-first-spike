@@ -1,9 +1,10 @@
-﻿import QuickMatchSetup from "./QuickMatchSetup.jsx";
+import QuickMatchSetup from "./QuickMatchSetup.jsx";
 // src/App.jsx
 import { buildEngineMatch } from "./portal/lib/engineBridge.js";
 import * as db from "./portal/lib/db.js";
 import Portal from "./portal/Portal.jsx";
 import { useEffect, useReducer, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import WelcomeScreen from "./WelcomeScreen.jsx";
 import MatchCutscene from "./MatchCutscene.jsx";
 import {
@@ -394,6 +395,13 @@ function RulesCard({ match, dispatch }) {
           hint="120 = 2 minutes"
           onCommit={(v) => update({ timeoutSeconds: v })}
         />
+        <NumberField
+          label="Regular substitutions per team, per set"
+          value={r.substitutionsPerSet ?? 6}
+          limits={LIMITS.substitutionsPerSet}
+          hint="6 standard · 8 for eligible trial formats"
+          onCommit={(v) => update({ substitutionsPerSet: v })}
+        />
       </div>
     </div>
   );
@@ -413,14 +421,14 @@ function TeamSetup({ team, match, dispatch, colors, onColorChange }) {
   const color = colors[team];
   const rosterText = match.setup.rosterText[team];
   const court = match.setup.court[team];
-  const libero = match.setup.libero[team];
+  const liberos = match.setup.liberos?.[team] || (match.setup.libero[team] ? [match.setup.libero[team]] : []);
   const labels = parseRoster(rosterText);
   const problems = setupProblems(match)[team];
 
   // Players that can still be chosen for a court position (not used elsewhere, not the libero).
   const optionsFor = (slot) => {
     const taken = new Set(court.filter((c, i) => i !== slot && c));
-    if (libero) taken.add(libero);
+    liberos.forEach((l) => taken.add(l));
     return labels.filter((l) => !taken.has(l));
   };
   const liberoOptions = labels.filter((l) => !court.includes(l));
@@ -560,30 +568,24 @@ function TeamSetup({ team, match, dispatch, colors, onColorChange }) {
         </button>
       </div>
 
-      {/* Libero */}
+      {/* Up to two designated liberos; libero changes do not count as regular substitutions. */}
       <div style={{ fontSize: 13, color: "#67e8f9", marginBottom: 4 }}>
-        Libero
+        Libero selection (up to 2)
       </div>
-      <select
-        value={libero}
-        onChange={(e) =>
-          dispatch({ type: "SET_LIBERO", team, value: e.target.value })
-        }
-        style={{
-          ...selectBase,
-          width: "100%",
-          padding: 8,
-          border: "1px solid #0e7490",
-          marginBottom: 16,
-        }}
-      >
-        <option value="">No libero</option>
-        {liberoOptions.map((l, i) => (
-          <option key={`${l}-${i}`} value={l}>
-            {l}
-          </option>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 16 }}>
+        {liberoOptions.map((label) => (
+          <label key={label} style={{ display: "flex", alignItems: "center", gap: 6, background: "#26374b", padding: 8, borderRadius: 8, fontSize: 13 }}>
+            <input
+              type="checkbox"
+              checked={liberos.includes(label)}
+              disabled={!liberos.includes(label) && liberos.length >= 2}
+              onChange={(e) => dispatch({ type: "SET_LIBEROS", team, values: e.target.checked ? [...liberos, label] : liberos.filter((l) => l !== label) })}
+            />
+            {label}
+          </label>
         ))}
-      </select>
+        {liberoOptions.length === 0 && <div style={{ color: "#94a3b8", fontSize: 12 }}>Add roster players not in the starting six to select a libero.</div>}
+      </div>
 
       {/* Starting six */}
       <div
@@ -839,6 +841,7 @@ function Court({ team, match, selection, onPick, canSub, colors, liberoColor }) 
   const lineup = match.lineups[team];
   const color = colors[team];
   const lib = match.libero[team];
+  const allLiberos = match.liberoOptions?.[team] || (lib ? [lib] : []);
   const cover = match.liberoCover[team];
   const sel = selection && selection.team === team ? selection : null;
 
@@ -881,7 +884,7 @@ function Court({ team, match, selection, onPick, canSub, colors, liberoColor }) 
         {lineup.map((p, k) => {
           const pos = k + 1;
           const [col, row] = SLOT_POS[pos];
-          const isLibero = !!lib && p.id === lib.id;
+          const isLibero = allLiberos.some((registered) => registered.id === p.id);
           const selected =
             !!sel && sel.kind === "court" && sel.index === k && !isLibero;
 
@@ -986,69 +989,46 @@ function Court({ team, match, selection, onPick, canSub, colors, liberoColor }) 
 function Reserves({ team, match, selection, onPick, canSub, colors, liberoColor }) {
   const reserves = match.reserves[team];
   const color = colors[team];
-  const lib = match.libero[team];
+  const activeLib = match.libero[team];
+  const allLiberos = match.liberoOptions?.[team] || (activeLib ? [activeLib] : []);
   const cover = match.liberoCover[team];
   const libOnCourt = !!cover;
   const sel = selection && selection.team === team ? selection : null;
+  // Only show the matching original starter after the user selects the
+  // substitute currently occupying that player's place on court.
+  const selectedCourtPlayer =
+    sel?.kind === "court" ? match.lineups[team][sel.index] : null;
+  const selectedPair = selectedCourtPlayer
+    ? (match.substitutionPairs?.[team] || []).find(
+        (pair) =>
+          !pair.returned &&
+          pair.substituteId === selectedCourtPlayer.id &&
+          (match.lineups[team].some(
+            (player) => player.id === pair.substituteId,
+          ) || cover?.id === pair.substituteId),
+      )
+    : null;
+  const eligibleReturnId = selectedPair?.starterId ?? null;
 
   return (
     <div style={{ width: 92 }}>
-      {lib && (
+      {allLiberos.length > 0 && (
         <div style={{ marginBottom: 16 }}>
-          <div
-            style={{
-              fontSize: 11,
-              letterSpacing: 2,
-              color: "#67e8f9",
-              marginBottom: 8,
-            }}
-          >
-            LIBERO
-          </div>
-          <div className="pop">
-            <div
-              onClick={() =>
-                canSub &&
-                !libOnCourt &&
-                onPick({ team, kind: "libero", index: 0 })
-              }
-              title={
-                libOnCourt
-                  ? "The libero is on court"
-                  : "Tap, then tap a back-row player"
-              }
-              style={{
-                width: 88,
-                minHeight: 52,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                textAlign: "center",
-                padding: 4,
-                borderRadius: 8,
-                background: libOnCourt ? hexToRgba(liberoColor, 0.72) : liberoColor,
-                border:
-                  sel && sel.kind === "libero"
-                    ? "2px solid #facc15"
-                    : `2px solid ${liberoColor}`,
-                color: "white",
-                fontSize: labelFontSize(lib.label),
-                lineHeight: 1.1,
-                overflowWrap: "anywhere",
-                opacity: libOnCourt ? 0.55 : 1,
-                cursor: canSub && !libOnCourt ? "pointer" : "default",
-                boxShadow:
-                  sel && sel.kind === "libero"
-                    ? "0 0 0 3px rgba(250,204,21,.4)"
-                    : undefined,
-              }}
-            >
-              {lib.label}
-            </div>
-            <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 4 }}>
-              {libOnCourt ? `On court for ${cover.label}` : "On the bench"}
-            </div>
-          </div>
+          <div style={{ fontSize: 11, letterSpacing: 2, color: "#67e8f9", marginBottom: 8 }}>LIBEROS</div>
+          {allLiberos.map((lib) => {
+            const onCourt = !!activeLib && activeLib.id === lib.id && libOnCourt;
+            const selected = !!sel && sel.kind === "libero" && sel.liberoId === lib.id;
+            return (
+              <div key={lib.id} className="pop" style={{ marginBottom: 8 }}>
+                <div
+                  onClick={() => canSub && !libOnCourt && onPick({ team, kind: "libero", liberoId: lib.id })}
+                  title={onCourt ? "This libero is on court" : "Tap, then tap a back-row player"}
+                  style={{ width: 88, minHeight: 52, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", padding: 4, borderRadius: 8, background: liberoColor, border: selected ? "2px solid #facc15" : `2px solid ${liberoColor}`, color: "white", fontSize: labelFontSize(lib.label), lineHeight: 1.1, overflowWrap: "anywhere", opacity: libOnCourt && !onCourt ? 0.45 : 1, cursor: canSub && !libOnCourt ? "pointer" : "default" }}
+                >{lib.label}</div>
+                <div style={{ fontSize: 10, color: "#94a3b8", marginTop: 3 }}>{onCourt ? `On court for ${cover.label}` : libOnCourt ? "Another libero is on court" : "On the bench"}</div>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -1068,7 +1048,8 @@ function Reserves({ team, match, selection, onPick, canSub, colors, liberoColor 
         )}
         {reserves.map((p, i) => {
           const selected = !!sel && sel.kind === "reserve" && sel.index === i;
-          const target = canSub && !!sel && sel.kind === "court";
+          const eligibleReturn = eligibleReturnId === p.id;
+          const target = canSub && !!sel && sel.kind === "court" && (!selectedPair || eligibleReturn);
           return (
             <div key={p.id} className="pop">
               <div
@@ -1086,21 +1067,29 @@ function Reserves({ team, match, selection, onPick, canSub, colors, liberoColor 
                   textAlign: "center",
                   padding: 4,
                   borderRadius: 8,
-                  background: hexToRgba(color, 0.34),
+                  background: eligibleReturn ? "#bae6fd" : hexToRgba(color, 0.34),
                   border: selected
                     ? "2px solid #facc15"
-                    : "2px solid transparent",
-                  color: "white",
+                    : eligibleReturn
+                      ? "2px solid #38bdf8"
+                      : "2px solid transparent",
+                  color: eligibleReturn ? "#082f49" : "white",
                   fontSize: labelFontSize(p.label),
                   lineHeight: 1.1,
                   overflowWrap: "anywhere",
                   cursor: canSub ? "pointer" : "default",
                   boxShadow: selected
                     ? "0 0 0 3px rgba(250,204,21,.4)"
-                    : undefined,
+                    : eligibleReturn
+                      ? "0 0 0 3px rgba(56,189,248,.22)"
+                      : undefined,
+                  fontWeight: eligibleReturn ? 800 : 400,
                 }}
               >
                 {p.label}
+                {eligibleReturn && (
+                  <span style={{ display: "block", fontSize: 9, fontWeight: 800, marginTop: 3, letterSpacing: 0.5 }}>RETURN</span>
+                )}
               </div>
             </div>
           );
@@ -1117,23 +1106,22 @@ function TeamCard({ team, match, dispatch, selection, onPick, colors, liberoColo
   const serving = match.serving === team;
   const left = match.timeouts[team];
   const lib = match.libero[team];
-  const [swoosh, setSwoosh] = useState(0);
+  const allLiberos = match.liberoOptions?.[team] || (lib ? [lib] : []);
 
+  const substitutionLimit = match.rules.substitutionsPerSet ?? 6;
   const pointsOff = finished || !!match.activeTimeout;
   const timeoutOff = finished || left === 0 || !!match.activeTimeout;
-  const canSub = !finished && !match.activeTimeout;
+  const limitReached = !fresh && match.subsUsed[team] >= substitutionLimit;
+  const canSub = !finished && !match.activeTimeout && !limitReached;
   const sel = selection && selection.team === team ? selection : null;
 
-  const addPoint = () => {
-    setSwoosh((n) => n + 1); // restarts the swoosh animation
-    dispatch({ type: "POINT", team });
-  };
-
-  let hint = "";
+  let hint = limitReached
+    ? `Regular substitution limit reached (${substitutionLimit} per set).`
+    : "";
   if (canSub) {
     if (!sel) {
-      hint = lib
-        ? "Substitute: tap a court player, then a reserve. Libero: tap the libero, then a back-row player."
+      hint = allLiberos.length
+        ? "Substitute: tap a court player, then a reserve. Libero: tap a libero, then a back-row player."
         : "To substitute: tap a court player, then a reserve.";
     } else if (sel.kind === "court") hint = "Now tap a reserve to swap in.";
     else if (sel.kind === "reserve")
@@ -1184,6 +1172,7 @@ function TeamCard({ team, match, dispatch, selection, onPick, colors, liberoColo
           fontWeight: "bold",
           lineHeight: 1,
           margin: "20px 0",
+          textAlign: "center",
         }}
       >
         {match.points[team]}
@@ -1227,68 +1216,6 @@ function TeamCard({ team, match, dispatch, selection, onPick, colors, liberoColo
         )}
       </div>
 
-      <button
-        className="pointBtn"
-        onClick={addPoint}
-        disabled={pointsOff}
-        style={{
-          fontSize: 22,
-          padding: "10px 28px",
-          borderRadius: 8,
-          border: "none",
-          background: color,
-          color: "#0f172a",
-          fontWeight: "bold",
-          cursor: pointsOff ? "not-allowed" : "pointer",
-          opacity: pointsOff ? 0.4 : 1,
-        }}
-      >
-        <span style={{ position: "relative" }}>+ Point</span>
-        {swoosh > 0 && <span key={swoosh} className="swoosh" />}
-      </button>
-
-      <div style={{ marginTop: 16 }}>
-        <button
-          onClick={() => dispatch({ type: "TIMEOUT", team, now: Date.now() })}
-          disabled={timeoutOff}
-          style={{
-            padding: "8px 18px",
-            fontSize: 15,
-            borderRadius: 8,
-            border: `1px solid ${color}`,
-            background: "transparent",
-            color: "white",
-            cursor: timeoutOff ? "not-allowed" : "pointer",
-            opacity: timeoutOff ? 0.4 : 1,
-          }}
-        >
-          ⏱ Timeout
-        </button>
-        <div
-          style={{
-            marginTop: 8,
-            display: "flex",
-            gap: 6,
-            justifyContent: "center",
-          }}
-        >
-          {Array.from({ length: match.rules.timeoutsPerSet }).map((_, i) => (
-            <span
-              key={i}
-              style={{
-                width: 10,
-                height: 10,
-                borderRadius: "50%",
-                background: i < left ? color : "#475569",
-              }}
-            />
-          ))}
-        </div>
-        <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 4 }}>
-          {left} timeout{left === 1 ? "" : "s"} left this set
-        </div>
-      </div>
-
       {/* Court on the left, libero and reserves beside it */}
       <div
         style={{
@@ -1325,12 +1252,118 @@ function TeamCard({ team, match, dispatch, selection, onPick, colors, liberoColo
       >
         {hint}
       </div>
-      <div style={{ fontSize: 12, color: "#cbd5e1", marginTop: 4 }}>
-        Substitutions this set: {match.subsUsed[team]}
-        {lib ? " · libero moves are free" : ""}
-      </div>
     </div>
   );
+}
+
+function MatchControls({ match, dispatch, colors }) {
+  const finished = match.winner !== null;
+  const blocked = finished || !!match.activeTimeout;
+  return (
+    <div style={{ display: "flex", justifyContent: "center", alignItems: "stretch", flexWrap: "wrap", gap: 12, margin: "18px auto 24px", padding: 12, maxWidth: 760, borderRadius: 14, background: "#0f172a", border: "1px solid #334155" }}>
+      {[0, 1].map((team) => {
+        const left = match.timeouts[team];
+        const color = colors[team];
+        const timeoutOff = blocked || left === 0;
+        return (
+          <div key={team} style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 8, padding: 6 }}>
+            <button className="pointBtn" onClick={() => dispatch({ type: "POINT", team })} disabled={blocked} style={{ fontSize: 18, padding: "10px 20px", borderRadius: 8, border: "none", background: color, color: "#0f172a", fontWeight: "bold", cursor: blocked ? "not-allowed" : "pointer", opacity: blocked ? 0.4 : 1 }}>+ {match.names[team]} Point</button>
+            <button onClick={() => dispatch({ type: "TIMEOUT", team, now: Date.now() })} disabled={timeoutOff} style={{ padding: "9px 14px", borderRadius: 8, border: `1px solid ${color}`, background: "transparent", color: "white", cursor: timeoutOff ? "not-allowed" : "pointer", opacity: timeoutOff ? 0.4 : 1 }}>⏱ Timeout ({left})</button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function SubstitutionReport({ match, colors }) {
+  const records = match.substitutionHistory || [];
+  const liberoRecords = match.liberoHistory || [];
+  if (match.winner === null) return null;
+  const sets = Array.from({ length: match.currentSet }, (_, i) => i + 1);
+  const limit = match.rules.substitutionsPerSet ?? 6;
+  return (
+    <section style={{ marginTop: 28, padding: 18, borderRadius: 14, background: CARD_BG, border: "1px solid #475569" }}>
+      <h3 style={{ margin: "0 0 14px", textAlign: "center" }}>Final substitution report</h3>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 12, marginBottom: 16 }}>
+        {[0, 1].map((team) => <div key={team} style={{ textAlign: "center", borderTop: `3px solid ${colors[team]}`, padding: 10, background: "#0f172a", borderRadius: 8 }}><div style={{ fontSize: 12, color: "#cbd5e1" }}>{match.names[team]}</div><div style={{ fontSize: 28, fontWeight: 800 }}>{records.filter((r) => r.team === team).length}</div><div style={{ fontSize: 11, color: "#94a3b8" }}>regular substitutions across match</div></div>)}
+      </div>
+      <h4 style={{ margin: "12px 0 6px" }}>Regular substitutions by set</h4>
+      {sets.map((set) => (
+        <div key={set} style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid #475569" }}>
+          <strong>Set {set}</strong>
+          {[0, 1].map((team) => {
+            const rows = records.filter((r) => r.set === set && r.team === team);
+            return <div key={team} style={{ marginTop: 5, fontSize: 13 }}><span style={{ color: colors[team], fontWeight: 700 }}>{match.names[team]} ({rows.length}/{limit}):</span> {rows.length ? rows.map((r, i) => <span key={`${r.set}-${r.team}-${i}`}>{i ? " · " : ""}{r.outgoing} → {r.incoming}</span>) : "None"}</div>;
+          })}
+        </div>
+      ))}
+      <h4 style={{ margin: "18px 0 6px" }}>Libero replacement history (separate)</h4>
+      {liberoRecords.length ? liberoRecords.map((r, i) => <div key={`${r.set}-${r.team}-${i}`} style={{ fontSize: 12, marginTop: 4 }}><span style={{ color: colors[r.team], fontWeight: 700 }}>{match.names[r.team]}</span> · Set {r.set}: {r.libero} {r.action} {r.covered ? `for ${r.covered}` : ""}</div>) : <div style={{ fontSize: 12, color: "#94a3b8" }}>No libero replacements recorded.</div>}
+      <div style={{ marginTop: 14, fontSize: 11, color: "#94a3b8" }}>Regular substitutions are limited to {limit} per team per set. Libero replacements are separate and do not use this allowance.</div>
+    </section>
+  );
+}
+
+function LiveSubstitutionTracker({ match, colors }) {
+  const limit = match.rules.substitutionsPerSet ?? 6;
+  const records = (match.substitutionHistory || []).slice(-6).reverse();
+
+  return createPortal((
+    <section
+      style={{
+        position: "fixed",
+        bottom: 0,
+        left: 0,
+        right: 0,
+        transform: "none",
+        zIndex: 100,
+        margin: 0,
+        padding: "10px 16px",
+        width: "100%",
+        maxWidth: "none",
+        boxSizing: "border-box",
+        borderRadius: "14px 14px 0 0",
+        background: "rgba(15,23,42,.97)",
+        border: "1px solid #475569",
+        boxShadow: "0 8px 24px rgba(0,0,0,.28)",
+        backdropFilter: "blur(10px)",
+      }}
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+        <strong style={{ fontSize: 12, letterSpacing: 1.5, color: "#e2e8f0" }}>SUBSTITUTIONS · SET {match.currentSet}</strong>
+        <span style={{ fontSize: 10, color: "#94a3b8" }}>Libero replacements tracked separately</span>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8 }}>
+        {[0, 1].map((team) => (
+          <div key={team} style={{ minWidth: 0, padding: "9px 10px", borderRadius: 9, background: "#1e293b", borderTop: `3px solid ${colors[team]}` }}>
+            <div style={{ fontSize: 11, color: "#cbd5e1", overflowWrap: "anywhere" }}>{match.names[team]}</div>
+            <div style={{ fontSize: 21, fontWeight: 850, color: "white", fontVariantNumeric: "tabular-nums" }}>
+              {match.subsUsed[team]} <span style={{ color: "#94a3b8", fontSize: 14, fontWeight: 500 }}>/ {limit}</span>
+            </div>
+            <div style={{ fontSize: 9, color: "#94a3b8", letterSpacing: 0.8 }}>USED THIS SET</div>
+          </div>
+        ))}
+      </div>
+      <div style={{ marginTop: 10 }}>
+        <div style={{ fontSize: 10, color: "#94a3b8", letterSpacing: 1.3, marginBottom: 5 }}>LATEST SUBSTITUTIONS</div>
+        {records.length === 0 ? (
+          <div style={{ fontSize: 12, color: "#64748b", padding: "4px 0" }}>No regular substitutions yet.</div>
+        ) : (
+          <div style={{ display: "grid", gap: 5 }}>
+            {records.map((record, index) => (
+              <div key={`${record.set}-${record.team}-${record.outgoingId}-${record.incomingId}-${index}`} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "6px 9px", borderRadius: 7, background: index === 0 ? "#172554" : "#1e293b", borderLeft: `3px solid ${colors[record.team]}` }}>
+                <span style={{ fontSize: 11, color: "#cbd5e1", minWidth: 0, overflowWrap: "anywhere" }}>{match.names[record.team]} · Set {record.set}</span>
+                <strong style={{ fontSize: 12, color: "#f8fafc", textAlign: "right", whiteSpace: "nowrap" }}>
+                  {record.incoming} IN <span style={{ color: "#64748b" }}>·</span> {record.outgoing} OUT
+                </strong>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  ), document.body);
 }
 
 function SetHistory({ match, colors }) {
@@ -1386,9 +1419,10 @@ function MatchPage({ match, dispatch, colors, liberoColor }) {
   const pick = (next) => {
     const { team, kind, index } = next;
     const lib = match.libero[team];
+    const registeredLiberos = match.liberoOptions?.[team] || (lib ? [lib] : []);
 
-    // Tapping the libero while they are on court sends them off again.
-    if (kind === "court" && lib && match.lineups[team][index].id === lib.id) {
+    // Tapping whichever registered libero is on court sends them off again.
+    if (kind === "court" && registeredLiberos.some((p) => p.id === match.lineups[team][index]?.id) && match.liberoCover[team]) {
       dispatch({ type: "LIBERO_OUT", team });
       setSelection(null);
       return;
@@ -1400,7 +1434,8 @@ function MatchPage({ match, dispatch, colors, liberoColor }) {
     }
 
     if (selection.kind === kind) {
-      setSelection(selection.index === index ? null : next);
+      const same = kind === "libero" ? selection.liberoId === next.liberoId : selection.index === index;
+      setSelection(same ? null : next);
       return;
     }
 
@@ -1413,7 +1448,8 @@ function MatchPage({ match, dispatch, colors, liberoColor }) {
         return;
       }
       if (canLiberoEnter(match, team, courtPick.index)) {
-        dispatch({ type: "LIBERO_IN", team, courtIndex: courtPick.index });
+        const liberoId = (selection.kind === "libero" ? selection : next).liberoId;
+        dispatch({ type: "LIBERO_IN", team, courtIndex: courtPick.index, liberoId });
         setSelection(null);
       }
       return; // illegal spot (front row or serving position): keep the selection
@@ -1433,7 +1469,7 @@ function MatchPage({ match, dispatch, colors, liberoColor }) {
   const cannotUndo = match.history.length === 0 || !!match.activeTimeout;
 
   return (
-    <div style={{ padding: 24, maxWidth: 1440, margin: "0 auto" }}>
+    <div style={{ padding: "24px 24px calc(34vh + 24px)", maxWidth: 1440, margin: "0 auto" }}>
       <h1 style={{ marginBottom: 8 }}>Love at First Spike</h1>
 
       {finished ? (
@@ -1448,6 +1484,8 @@ function MatchPage({ match, dispatch, colors, liberoColor }) {
           first to {pointsToWin(match)}, win by {match.rules.minLead}
         </div>
       )}
+
+      <LiveSubstitutionTracker match={match} colors={colors} />
 
       <MatchCutscene match={match}>
         <div
@@ -1483,6 +1521,8 @@ function MatchPage({ match, dispatch, colors, liberoColor }) {
         />
         </div>
       </MatchCutscene>
+
+      <MatchControls match={match} dispatch={dispatch} colors={colors} />
 
       <div
         style={{
@@ -1532,6 +1572,7 @@ function MatchPage({ match, dispatch, colors, liberoColor }) {
       </div>
 
       <SetHistory match={match} colors={colors} />
+      <SubstitutionReport match={match} colors={colors} />
 
       <TimeoutOverlay match={match} dispatch={dispatch} colors={colors} />
     </div>

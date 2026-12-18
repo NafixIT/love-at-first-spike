@@ -9,6 +9,7 @@ export const DEFAULT_RULES = {
   minLead: 2, // win by 2
   timeoutsPerSet: 2, // per team, refilled at the start of every set
   timeoutSeconds: 120, // 2 minutes
+  substitutionsPerSet: 6, // standard FIVB limit; 8 available for eligible trial formats
 };
 
 export const LIMITS = {
@@ -17,6 +18,7 @@ export const LIMITS = {
   decidingPoints: [5, 50],
   timeoutsPerSet: [0, 4],
   timeoutSeconds: [10, 300],
+  substitutionsPerSet: [6, 8],
 };
 
 export const MAX_LABEL = 12; // longest allowed jersey number or player name
@@ -43,6 +45,7 @@ function sanitizeRules(current, patch) {
     }
   });
   if (next.bestOf % 2 === 0) next.bestOf += 1; // always an odd number of sets
+  if ("substitutionsPerSet" in next) next.substitutionsPerSet = Number(next.substitutionsPerSet) >= 7 ? 8 : 6;
   return next;
 }
 
@@ -95,6 +98,12 @@ function findDuplicates(labels) {
 
 const emptyCourt = () => ["", "", "", "", "", ""];
 
+function setupLiberoLabels(setup, team) {
+  const selected = setup.liberos?.[team];
+  if (Array.isArray(selected)) return selected.slice(0, 2);
+  return setup.libero?.[team] ? [setup.libero[team]] : [];
+}
+
 export function createMatch({ rules, names, setup } = {}) {
   const r = { ...DEFAULT_RULES, ...(rules || {}) };
   return {
@@ -108,15 +117,20 @@ export function createMatch({ rules, names, setup } = {}) {
           rosterText: ["", ""],
           court: [emptyCourt(), emptyCourt()],
           libero: ["", ""],
+          liberos: [[], []],
         },
     // Match data: filled in when the match starts.
     lineups: [[], []], // players on court right now
     startLineups: [[], []], // court lineup at the start of each set
     reserves: [[], []], // bench players right now
     startReserves: [[], []], // bench at the start of each set
-    libero: [null, null], // each team's libero player, or null
-    liberoCover: [null, null], // the player the libero replaced, while the libero is on court
-    subsUsed: [0, 0], // substitutions made this set
+    libero: [null, null], // currently active / primary libero, or null
+    liberoOptions: [[], []], // all registered liberos for each team
+    liberoCover: [null, null], // the player the active libero replaced, while on court
+    subsUsed: [0, 0], // regular substitutions made this set
+    substitutionPairs: [[], []], // { starterId, substituteId, returned } for this set
+    substitutionHistory: [], // complete match record, including set/team/player labels
+    liberoHistory: [], // separate record of libero entries and exits
     points: [0, 0],
     sets: [0, 0],
     setHistory: [], // [{ set, points: [a, b], winner }]
@@ -147,6 +161,7 @@ export function isValidMatch(m) {
     if (typeof m.started !== "boolean") return false;
     if (!m.setup || !pair(m.setup.rosterText, text)) return false;
     if (!pair(m.setup.court, six) || !pair(m.setup.libero, text)) return false;
+    if (m.setup.liberos !== undefined && !pair(m.setup.liberos, Array.isArray)) return false;
     if (!pair(m.names, text)) return false;
     if (
       !Array.isArray(m.points) ||
@@ -194,7 +209,7 @@ export function setupProblems(state) {
     const problems = [];
     const labels = parseRoster(state.setup.rosterText[team]);
     const court = state.setup.court[team];
-    const libero = state.setup.libero[team];
+    const liberos = setupLiberoLabels(state.setup, team);
 
     if (labels.length === 0) {
       problems.push(
@@ -216,13 +231,12 @@ export function setupProblems(state) {
     if (dup.length > 0)
       problems.push(`Listed more than once: ${dup.join(", ")}.`);
 
-    const needed = libero ? 7 : 6;
+    if (liberos.length > 2) problems.push("Choose no more than two liberos.");
+    if (liberos.some((l) => !labels.includes(l))) problems.push("Every selected libero must be in the roster.");
+    if (new Set(liberos).size !== liberos.length) problems.push("A player can only be selected as libero once.");
+    const needed = 6 + liberos.length;
     if (labels.length < needed) {
-      problems.push(
-        libero
-          ? "Need at least 7 players: 6 on court plus the libero."
-          : "Need at least 6 players.",
-      );
+      problems.push(`Need at least ${needed} players: 6 on court plus ${liberos.length} libero${liberos.length === 1 ? "" : "s"}.`);
     }
 
     const chosen = court.filter(Boolean).length;
@@ -240,7 +254,8 @@ export function setupProblems(state) {
 export function canLiberoEnter(state, team, courtIndex) {
   if (!state.started || state.winner !== null || state.activeTimeout)
     return false;
-  if (!state.libero[team] || state.liberoCover[team]) return false; // no libero, or already on court
+  const options = state.liberoOptions?.[team] || (state.libero[team] ? [state.libero[team]] : []);
+  if (options.length === 0 || state.liberoCover[team]) return false; // no libero, or one is already on court
   if (!BACK_ROW.includes(courtIndex)) return false;
   if (courtIndex === 0 && state.serving === team) return false; // position 1 of the serving team serves
   return true;
@@ -275,6 +290,7 @@ function fixLibero(state, team) {
       lineup.map((p, i) => (i === idx ? cover : p)),
     ),
     liberoCover: setTeam(state.liberoCover, team, null),
+    liberoHistory: [...(state.liberoHistory || []), { set: state.currentSet, team, libero: libero.label, covered: cover.label, action: "automatic exit" }],
   };
 }
 
@@ -296,6 +312,10 @@ function withSetup(state, team, patch) {
         patch.libero !== undefined
           ? setTeam(s.libero, team, patch.libero)
           : s.libero,
+      liberos:
+        patch.liberos !== undefined
+          ? setTeam(s.liberos || [[], []], team, patch.liberos)
+          : (s.liberos || [[], []]),
     },
   };
 }
@@ -308,12 +328,12 @@ function buildTeam(setup, team) {
   }));
   const find = (label) => players.find((p) => p.label === label);
   const lineup = setup.court[team].map(find);
-  const lib = setup.libero[team] ? find(setup.libero[team]) || null : null;
+  const liberos = setupLiberoLabels(setup, team).map(find).filter(Boolean);
+  const lib = liberos[0] || null;
   const onCourt = new Set(lineup.filter(Boolean).map((p) => p.id));
-  const reserves = players.filter(
-    (p) => !onCourt.has(p.id) && !(lib && p.id === lib.id),
-  );
-  return { lineup, lib, reserves };
+  const liberoIds = new Set(liberos.map((p) => p.id));
+  const reserves = players.filter((p) => !onCourt.has(p.id) && !liberoIds.has(p.id));
+  return { lineup, lib, liberos, reserves };
 }
 
 function scorePoint(state, team) {
@@ -370,6 +390,7 @@ function scorePoint(state, team) {
     reserves: copyRoster(state.startReserves),
     liberoCover: [null, null],
     subsUsed: [0, 0],
+    substitutionPairs: [[], []],
     serving: nextFirstServer,
     firstServer: nextFirstServer,
     timeouts: [state.rules.timeoutsPerSet, state.rules.timeoutsPerSet],
@@ -407,6 +428,7 @@ export function reducer(state, action) {
         rosterText: text,
         court: state.setup.court[team].map((c) => (keep(c) ? c : "")),
         libero: keep(state.setup.libero[team]) ? state.setup.libero[team] : "",
+        liberos: setupLiberoLabels(state.setup, team).filter(keep),
       });
     }
 
@@ -421,23 +443,20 @@ export function reducer(state, action) {
       const court = state.setup.court[team].map((c, i) =>
         i === index ? value : value !== "" && c === value ? "" : c,
       );
-      const libero =
-        state.setup.libero[team] === value ? "" : state.setup.libero[team];
-      return withSetup(state, team, { court, libero });
+      const liberos = setupLiberoLabels(state.setup, team).filter((l) => l !== value);
+      return withSetup(state, team, { court, libero: liberos[0] || "", liberos });
     }
 
-    case "SET_LIBERO": {
+    case "SET_LIBERO":
+      return reducer(state, { type: "SET_LIBEROS", team: action.team, values: action.value ? [action.value] : [] });
+
+    case "SET_LIBEROS": {
       if (state.started) return state;
-      const { team, value } = action;
-      if (
-        value !== "" &&
-        !parseRoster(state.setup.rosterText[team]).includes(value)
-      )
-        return state;
-      const court = state.setup.court[team].map((c) =>
-        value !== "" && c === value ? "" : c,
-      );
-      return withSetup(state, team, { libero: value, court });
+      const { team } = action;
+      const roster = parseRoster(state.setup.rosterText[team]);
+      const values = [...new Set((Array.isArray(action.values) ? action.values : []).filter((v) => roster.includes(v)))].slice(0, 2);
+      const court = state.setup.court[team].map((c) => values.includes(c) ? "" : c);
+      return withSetup(state, team, { liberos: values, libero: values[0] || "", court });
     }
 
     // Fill the six court positions with the first six players (not the libero), in list order.
@@ -445,9 +464,9 @@ export function reducer(state, action) {
       if (state.started) return state;
       const { team } = action;
       const labels = parseRoster(state.setup.rosterText[team]);
-      const libero = state.setup.libero[team];
+      const liberos = setupLiberoLabels(state.setup, team);
       const pool = labels.filter(
-        (l, i) => l !== libero && labels.indexOf(l) === i,
+        (l, i) => !liberos.includes(l) && labels.indexOf(l) === i,
       );
       return withSetup(state, team, {
         court: Array.from({ length: 6 }, (_, i) => pool[i] || ""),
@@ -461,6 +480,7 @@ export function reducer(state, action) {
         rosterText: labels.join(", "),
         court: labels.slice(0, 6),
         libero: labels[labels.length - 1],
+        liberos: [labels[labels.length - 1]],
       });
     }
 
@@ -483,8 +503,12 @@ export function reducer(state, action) {
         reserves: copyRoster(reserves),
         startReserves: copyRoster(reserves),
         libero: built.map((b) => (b.lib ? { ...b.lib } : null)),
+        liberoOptions: built.map((b) => b.liberos.map((p) => ({ ...p }))),
         liberoCover: [null, null],
         subsUsed: [0, 0],
+        substitutionPairs: [[], []],
+        substitutionHistory: [],
+        liberoHistory: [],
         timeouts: [state.rules.timeoutsPerSet, state.rules.timeoutsPerSet],
         points: [0, 0],
         sets: [0, 0],
@@ -547,37 +571,26 @@ export function reducer(state, action) {
     case "END_TIMEOUT":
       return state.activeTimeout ? { ...state, activeTimeout: null } : state;
 
-    // Swap a court player with a reserve.
+    // Regular substitution with FIVB starter/substitute pairing and per-set limit.
     case "SUBSTITUTE": {
       const { team, courtIndex, reserveIndex } = action;
-      if (!state.started || state.winner !== null || state.activeTimeout)
-        return state;
-      const onCourt = state.lineups[team][courtIndex];
-      if (!onCourt || !state.reserves[team][reserveIndex]) return state;
-      // The libero is not substituted: tap the libero to take them off instead.
-      if (state.libero[team] && onCourt.id === state.libero[team].id)
-        return state;
+      if (!state.started || state.winner !== null || state.activeTimeout) return state;
+      const onCourt = state.lineups[team]?.[courtIndex];
+      const incoming = state.reserves[team]?.[reserveIndex];
+      if (!onCourt || !incoming) return state;
+      const registeredLiberos = state.liberoOptions?.[team] || (state.libero[team] ? [state.libero[team]] : []);
+      if (registeredLiberos.some((p) => p.id === onCourt.id) || registeredLiberos.some((p) => p.id === incoming.id)) return state;
 
-      const [lineup, reserves] = swapIn(
-        state.lineups[team],
-        state.reserves[team],
-        courtIndex,
-        reserveIndex,
-      );
+      const [lineup, reserves] = swapIn(state.lineups[team], state.reserves[team], courtIndex, reserveIndex);
       const next = {
         ...state,
         lineups: setTeam(state.lineups, team, lineup),
         reserves: setTeam(state.reserves, team, reserves),
       };
 
-      // Before the first point of a set this changes the starting lineup for this and later sets.
+      // Before the first rally, allow the user to edit the starting six without using a substitution.
       if (isSetFresh(state)) {
-        const [startLineup, startReserves] = swapIn(
-          state.startLineups[team],
-          state.startReserves[team],
-          courtIndex,
-          reserveIndex,
-        );
+        const [startLineup, startReserves] = swapIn(state.startLineups[team], state.startReserves[team], courtIndex, reserveIndex);
         return {
           ...next,
           startLineups: setTeam(state.startLineups, team, startLineup),
@@ -585,12 +598,41 @@ export function reducer(state, action) {
         };
       }
 
-      // Mid-set: it counts as a substitution and can be undone.
+      const limit = state.rules.substitutionsPerSet ?? 6;
+      if (state.subsUsed[team] >= limit) return state;
+      const starters = new Set(state.startLineups[team].map((p) => p.id));
+      const pairs = [...(state.substitutionPairs?.[team] || [])];
+      const outgoingStarter = starters.has(onCourt.id);
+      const outgoingPair = pairs.find((p) => p.substituteId === onCourt.id);
+      let updatedPairs = pairs;
+
+      if (outgoingStarter) {
+        // A starter may leave only once; a used substitute cannot enter again.
+        if (pairs.some((p) => p.starterId === onCourt.id) || starters.has(incoming.id) || pairs.some((p) => p.substituteId === incoming.id)) return state;
+        updatedPairs = [...pairs, { starterId: onCourt.id, substituteId: incoming.id, returned: false }];
+      } else if (outgoingPair) {
+        // The only legal return is the original starter, and it can happen only once.
+        if (outgoingPair.returned || incoming.id !== outgoingPair.starterId) return state;
+        updatedPairs = pairs.map((p) => p === outgoingPair ? { ...p, returned: true } : p);
+      } else {
+        return state; // neither an unused starter nor a legally paired substitute
+      }
+
       const subsUsed = [...state.subsUsed];
       subsUsed[team] += 1;
+      const substitutionHistory = [...(state.substitutionHistory || []), {
+        set: state.currentSet,
+        team,
+        outgoing: onCourt.label,
+        incoming: incoming.label,
+        outgoingId: onCourt.id,
+        incomingId: incoming.id,
+      }];
       return {
         ...next,
         subsUsed,
+        substitutionPairs: setTeam(state.substitutionPairs || [[], []], team, updatedPairs),
+        substitutionHistory,
         history: [...state.history, snapshot(state)],
       };
     }
@@ -599,7 +641,9 @@ export function reducer(state, action) {
     case "LIBERO_IN": {
       const { team, courtIndex } = action;
       if (!canLiberoEnter(state, team, courtIndex)) return state;
-      const libero = state.libero[team];
+      const options = state.liberoOptions?.[team] || (state.libero[team] ? [state.libero[team]] : []);
+      const libero = options.find((p) => p.id === action.liberoId) || options[0];
+      if (!libero) return state;
       const covered = state.lineups[team][courtIndex];
       const next = {
         ...state,
@@ -608,7 +652,9 @@ export function reducer(state, action) {
           team,
           state.lineups[team].map((p, i) => (i === courtIndex ? libero : p)),
         ),
+        libero: setTeam(state.libero, team, libero),
         liberoCover: setTeam(state.liberoCover, team, covered),
+        liberoHistory: [...(state.liberoHistory || []), { set: state.currentSet, team, libero: libero.label, covered: covered.label, action: "entered" }],
       };
       return isSetFresh(state)
         ? next
@@ -633,6 +679,7 @@ export function reducer(state, action) {
           state.lineups[team].map((p, i) => (i === idx ? cover : p)),
         ),
         liberoCover: setTeam(state.liberoCover, team, null),
+        liberoHistory: [...(state.liberoHistory || []), { set: state.currentSet, team, libero: libero.label, covered: cover.label, action: "exited" }],
       };
       return isSetFresh(state)
         ? next
@@ -640,7 +687,15 @@ export function reducer(state, action) {
     }
     // Replace the whole match (used when the portal launches a tournament match).
     case "LOAD_MATCH":
-      return isValidMatch(action.match) ? action.match : state;
+      if (!isValidMatch(action.match)) return state;
+      return {
+        ...action.match,
+        setup: { ...action.match.setup, liberos: action.match.setup.liberos || action.match.setup.libero.map((l) => l ? [l] : []) },
+        liberoOptions: action.match.liberoOptions || action.match.libero.map((l) => l ? [l] : []),
+        substitutionPairs: action.match.substitutionPairs || [[], []],
+        substitutionHistory: action.match.substitutionHistory || [],
+        liberoHistory: action.match.liberoHistory || [],
+      };
     // Back to the setup page (rules, names, players and libero are kept).
     case "RESET":
       return createMatch({
